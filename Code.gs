@@ -1,4 +1,6 @@
-const ZONE = 'America/Chicago';
+const ZONE = 'Asia/Manila';
+const LEGACY_ZONE = 'America/Chicago';
+const APP_URL = 'https://script.google.com/macros/s/AKfycbxw_zezEEaFxkS2c43rGPZXrzAowoQvgDBtZuaEb-1_CknWRScBaEjW_uW1jsa749EjSA/exec';
 const HOUR = 3600000;
 
 function doGet() {
@@ -33,7 +35,12 @@ function database_() {
     id = book.getId();
     props.setProperty('database', id);
   }
-  const sheet = SpreadsheetApp.openById(id).getSheets()[0];
+  const workbook = SpreadsheetApp.openById(id);
+  if (props.getProperty('databaseZone') !== ZONE) {
+    workbook.setSpreadsheetTimeZone(ZONE);
+    props.setProperty('databaseZone', ZONE);
+  }
+  const sheet = workbook.getSheets()[0];
   const rows = sheet.getDataRange().getValues().slice(1)
     .map((row, i) => row[0] ? Object.assign(JSON.parse(row[0]), {row: i + 2}) : null).filter(Boolean);
   function save(record) {
@@ -59,6 +66,27 @@ function title_(raw) {
   const title = String(raw || '').trim();
   require_(title && title.length <= 100 && !/[\x00-\x1f]/.test(title), 'Enter a name of 1 to 100 characters.');
   return title;
+}
+
+// Called only after authentication, inside the script lock.
+function ensureUserFolder_(user) {
+  if (user.folderId) return;
+  const props = PropertiesService.getScriptProperties();
+  const parentId = props.getProperty('userFoldersParentId');
+  let parent;
+  if (parentId) {
+    parent = DriveApp.getFolderById(parentId);
+    require_(!parent.isTrashed(), 'The owner must restore the user folders parent.');
+  } else {
+    const matches = DriveApp.searchFolders("trashed = false and title = 'Group Scheduling User' and 'me' in owners");
+    parent = matches.hasNext() ? matches.next() : DriveApp.getRootFolder().createFolder('Group Scheduling User');
+    require_(!matches.hasNext(), 'Multiple Group Scheduling User folders found. Set userFoldersParentId in Script Properties.');
+    props.setProperty('userFoldersParentId', parent.getId());
+  }
+  const children = parent.getFoldersByName(user.email);
+  const folder = children.hasNext() ? children.next() : parent.createFolder(user.email);
+  require_(!children.hasNext(), 'Multiple folders exist for this account. Contact the project owner.');
+  user.folderId = folder.getId();
 }
 
 function authenticate_(db, action, input) {
@@ -91,6 +119,7 @@ function authenticate_(db, action, input) {
     throw new Error(error);
   }
   const token = secret_();
+  ensureUserFolder_(user);
   Object.assign(user, {pin, code:null, failures:0, session:digest_(token), expires:now + 24 * HOUR});
   db.save(user);
   return {token};
@@ -106,28 +135,56 @@ function interval_(input) {
     const instant = Utilities.parseDate(local, ZONE, 'yyyy-MM-dd HH:mm');
     require_(Utilities.formatDate(instant, ZONE, 'yyyy-MM-dd HH:mm') === local, 'Choose an existing date and local time.');
   }
-  return {day, start, end};
+  return {day, start, end, zone:ZONE};
 }
 
-function overlaps_(block, slot) {
+function sameZoneOverlap_(block, slot) {
   if (block.day > slot.day || block.start >= slot.end || slot.start >= block.end) return false;
   if (block.day === slot.day || block.repeat === 'daily') return true;
   return block.repeat === 'weekly' && new Date(block.day).getUTCDay() === new Date(slot.day).getUTCDay();
 }
 
+function instant_(day, time, zone) {
+  return Utilities.parseDate(day + ' ' + time, zone, 'yyyy-MM-dd HH:mm');
+}
+
+function overlaps_(block, slot) {
+  const blockZone = block.zone || LEGACY_ZONE;
+  const slotZone = slot.zone || LEGACY_ZONE;
+  if (blockZone === slotZone) return sameZoneOverlap_(block, slot);
+  const from = instant_(slot.day, slot.start, slotZone);
+  const to = instant_(slot.day, slot.end, slotZone);
+  const dates = new Set([from, new Date(to.getTime() - 1)].map(t => Utilities.formatDate(t, blockZone, 'yyyy-MM-dd')));
+  for (const day of dates) {
+    if (!sameZoneOverlap_(block, {day, start:'00:00', end:'24:00'})) continue;
+    if (instant_(day, block.start, blockZone) < to && from < instant_(day, block.end, blockZone)) return true;
+  }
+  return false;
+}
+
+function manilaView_(record) {
+  if (record.zone === ZONE) return record;
+  const start = instant_(record.day, record.start, LEGACY_ZONE);
+  const end = instant_(record.day, record.end, LEGACY_ZONE);
+  const format = (t, pattern) => Utilities.formatDate(t, ZONE, pattern);
+  return {...record, day:format(start,'yyyy-MM-dd'), endDay:format(end,'yyyy-MM-dd'),
+    start:format(start,'HH:mm'), end:format(end,'HH:mm'), legacyRepeat:record.repeat && record.repeat !== 'once' || false};
+}
+
 function conflicts_(rows, members, slot, skip) {
-  return members.filter(email => rows.some(r => r.id !== skip && overlaps_(r, slot) &&
+  return members.filter(email => rows.some(r => r.id !== skip &&
     ((r.type === 'block' && r.email === email) ||
-     (r.type === 'event' && r.responses[email] && r.responses[email] !== 'Declined'))));
+     (r.type === 'event' && r.responses[email] && r.responses[email] !== 'Declined')) && overlaps_(r, slot)));
 }
 
 function sendEvent_(db, event) {
-  const url = ScriptApp.getService().getUrl();
+  const local = manilaView_(event);
   for (const email of event.pending.slice()) {
     try {
       MailApp.sendEmail(email, 'RSVP requested · ' + event.title,
-        event.owner + ' invited you to ' + event.title + '.\n' + event.day + ', ' + event.start + '–' + event.end +
-        ' (America/Chicago).\n\nSign in and respond under Your schedule:\n' + url);
+        event.owner + ' invited you to ' + event.title + '.\n' + local.day + ', ' + local.start + '–' +
+        (local.endDay && local.endDay !== local.day ? local.endDay + ' ' : '') + local.end +
+        ' (Manila, UTC+8).\n\nSign in and respond under Your schedule:\n' + APP_URL);
     } catch (e) { continue; }
     event.pending = event.pending.filter(address => address !== email);
     db.save(event);
@@ -153,7 +210,10 @@ function request(action, token, input) {
     const events = db.rows.filter(r => r.type === 'event' && r.responses[me]);
     const group = groups.find(r => r.id === input.group);
     const event = events.find(r => r.id === input.id);
-    if (action === 'state') return {me, groups, blocks, events};
+    if (action === 'state') {
+      if (!user.folderId) { ensureUserFolder_(user); db.save(user); }
+      return {me, groups, blocks:blocks.map(manilaView_), events:events.map(manilaView_)};
+    }
     if (action === 'logout') { user.session = ''; db.save(user); return {}; }
     if (action === 'create') {
       db.save({type:'group', id:secret_(), title:title_(input.title), owner:me, members:[me]});
@@ -168,7 +228,7 @@ function request(action, token, input) {
         const code = secret_();
         db.save(Object.assign(old || {}, {type:'invite', group:group.id, email, code:digest_(code), sent:Date.now()}));
         MailApp.sendEmail(email, 'Join ' + group.title + ' on Common Hours',
-          me + ' invited you to ' + group.title + '. Sign in with this email and enter this code under Groups within 7 days.\n\n' + code + '\n\n' + ScriptApp.getService().getUrl());
+          me + ' invited you to ' + group.title + '. Sign in with this email and enter this code under Groups within 7 days.\n\n' + code + '\n\n' + APP_URL);
       }
     } else if (action === 'join') {
       const code = digest_(String(input.code).trim());
