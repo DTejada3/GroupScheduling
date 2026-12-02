@@ -9,7 +9,7 @@ const MAX_SESSIONS = 10;
 const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index').setTitle('Common Hours')
+  return HtmlService.createHtmlOutputFromFile('Index').setTitle('FREE ka beh?')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, viewport-fit=cover')
     .setFaviconUrl(APP_URL + 'icons/icon-192.png')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
@@ -37,7 +37,7 @@ function database_() {
   const props = PropertiesService.getScriptProperties();
   let id = props.getProperty('database');
   if (!id) {
-    const book = SpreadsheetApp.create('Common Hours · private scheduling data');
+    const book = SpreadsheetApp.create('FREE ka beh? · private scheduling data');
     book.getSheets()[0].appendRow(['Record']);
     id = book.getId();
     props.setProperty('database', id);
@@ -106,7 +106,7 @@ function authenticate_(db, action, input) {
     require_(recent.length < 30, 'Registration is busy. Try again later.');
     const code = secret_().slice(0, 16);
     db.save(Object.assign(user || {type:'user', email}, {code:digest_(code), sent:now}));
-    MailApp.sendEmail(email, 'Verify your Common Hours account', 'Enter this code to choose your PIN. It expires in 20 minutes.\n\n' + code);
+    MailApp.sendEmail(email, 'Verify your FREE ka beh? account', 'Enter this code to choose your PIN. It expires in 20 minutes.\n\n' + code);
     return {};
   }
   require_(/^\d{6}$/.test(String(input.pin)) && typeof input.pin === 'string', 'Enter a six-digit PIN.');
@@ -501,7 +501,7 @@ function sendEvent_(db, event) {
   const details = event.description ? '\n\nDetails:\n' + event.description : '';
   for (const email of event.pending.slice()) {
     const heads = (event.conflicts || []).includes(email)
-      ? '\n\nHeads-up: this overlaps something already on your Common Hours schedule. Please confirm whether you can attend.' : '';
+      ? '\n\nHeads-up: this overlaps something already on your FREE ka beh? schedule. Please confirm whether you can attend.' : '';
     try {
       MailApp.sendEmail(email, 'RSVP requested · ' + event.title,
         displayName_(db, event.owner) + ' invited you to ' + event.title + '.\n' + whenText_(event) + details + heads +
@@ -543,7 +543,7 @@ function sendReminders() {
           MailApp.sendEmail(email, 'Reminder · ' + event.title + ' ' + lead,
             event.title + ' is ' + lead + '.\n' + whenText_(event) +
             (event.description ? '\n\nDetails:\n' + event.description : '') +
-            '\n\nYour RSVP: ' + event.responses[email] + '\nOpen Common Hours: ' + APP_URL);
+            '\n\nYour RSVP: ' + event.responses[email] + '\nOpen FREE ka beh? at ' + APP_URL);
           reminded.push(email);
         } catch (e) { /* Retry tomorrow. */ }
       }
@@ -643,7 +643,7 @@ function request(action, token, input) {
         require_(!old || old.sent < Date.now() - HOUR / 12, 'Wait five minutes before resending.');
         const code = secret_();
         db.save(Object.assign(old || {}, {type:'invite', group:group.id, email, code:digest_(code), sent:Date.now()}));
-        MailApp.sendEmail(email, 'Join ' + group.title + ' on Common Hours',
+        MailApp.sendEmail(email, 'Join ' + group.title + ' on FREE ka beh?',
           me + ' invited you to ' + group.title + '. Sign in with this email and enter this code under Groups within 7 days.\n\n' + code + '\n\n' + APP_URL);
       }
     } else if (action === 'join') {

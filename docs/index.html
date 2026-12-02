@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Common Hours · Group Scheduling</title>
+  <title>FREE ka beh? · Group Scheduling</title>
   <meta name="description" content="See when your group is free and book time together.">
   <meta name="theme-color" content="#0f172a">
   <meta name="color-scheme" content="dark">
@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Common Hours">
+  <meta name="apple-mobile-web-app-title" content="FREE ka beh?">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <style>
     html, body { margin: 0; height: 100%; background: #0f172a; color: #e2e8f0; font: 15px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; }
@@ -52,7 +52,7 @@
 <body>
   <div class="bar" id="installBar" hidden>
     <img src="icons/icon-192.png" alt="">
-    <p><strong>Install Common Hours</strong><br><span id="installText">Open it from your home screen, dock or Start menu like any other app.</span></p>
+    <p><strong>Install FREE ka beh?</strong><br><span id="installText">Open it from your home screen, dock or Start menu like any other app.</span></p>
     <button class="install" id="installButton" type="button">Install</button>
     <button class="dismiss" id="dismissButton" type="button">Not now</button>
   </div>
@@ -63,13 +63,13 @@
     <button class="dismiss" id="notifyDismiss" type="button">Not now</button>
   </div>
   <div class="bar offline" id="offlineBar" role="status" hidden>
-    <p>You are offline. Common Hours needs a connection to load your schedule.</p>
+    <p>You are offline. FREE ka beh? needs a connection to load your schedule.</p>
   </div>
-  <iframe id="app" title="Common Hours group scheduling" allow="clipboard-write"
+  <iframe id="app" title="FREE ka beh? group scheduling" allow="clipboard-write"
     src="https://script.google.com/macros/s/AKfycbxw_zezEEaFxkS2c43rGPZXrzAowoQvgDBtZuaEb-1_CknWRScBaEjW_uW1jsa749EjSA/exec"></iframe>
   <div class="ios-tip" id="iosTip" role="note" aria-label="Install tip" hidden>
     <img src="icons/apple-touch-icon.png" alt="">
-    <p><strong>Install Common Hours</strong><br><span>Tap <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M8 11H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/></svg> Share, then “Add to Home Screen”.</span></p>
+    <p><strong>Install FREE ka beh?</strong><br><span>Tap <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M8 11H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/></svg> Share, then “Add to Home Screen”.</span></p>
     <button class="close" id="iosTipClose" type="button" aria-label="Dismiss install tip">×</button>
   </div>
   <script src="notify.js"></script>
@@ -176,7 +176,7 @@
       app = {source: event.source, origin: event.origin};
       if (msg.type === 'ch:hello') reply();
       else if (msg.type === 'ch:enable') enable();
-      else if (msg.type === 'ch:test') show([{key: 'test:' + Date.now(), title: 'Common Hours', body: 'Notifications are working on this device.'}]).catch(() => {});
+      else if (msg.type === 'ch:test') show([{key: 'test:' + Date.now(), title: 'FREE ka beh?', body: 'Notifications are working on this device.'}]).catch(() => {});
       else if (msg.type === 'ch:signout') { events = []; notifyBar.hidden = true; }
       else if (msg.type === 'ch:events' && typeof msg.me === 'string') {
         events = N.clean(msg.events);

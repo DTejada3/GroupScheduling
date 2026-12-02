@@ -1,4 +1,4 @@
-// Decides which notifications Common Hours should show. Pure functions: no DOM, storage or timers,
+// Decides which notifications FREE ka beh? should show. Pure functions: no DOM, storage or timers,
 // so the rules can be tested on their own. index.html stores the state and shows the notifications.
 'use strict';
 var CommonHoursNotify = (function () {

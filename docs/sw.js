@@ -1,6 +1,6 @@
 // Caches the installable shell so the app opens offline. The scheduling app itself
 // loads from Apps Script inside the frame and always needs a connection.
-const CACHE = 'common-hours-v3';
+const CACHE = 'free-ka-beh-v4';
 const SHELL = ['./', 'index.html', 'notify.js', 'manifest.json', 'icons/icon.svg', 'icons/icon-32.png',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 

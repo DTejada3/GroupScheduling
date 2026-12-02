@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#0f172a"><base target="_top"><title>Common Hours</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#0f172a"><base target="_top"><title>FREE ka beh?</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap">
 <style>
@@ -22,6 +22,7 @@ body{overflow:hidden}
 .topbar{position:sticky;top:0;z-index:20;grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:10px clamp(14px,4vw,32px);padding-top:max(10px,env(safe-area-inset-top));background:rgba(15,23,42,.72);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;margin-right:auto;font-weight:750;font-size:18px;letter-spacing:-.02em}
 .brand .logo{width:36px;height:36px;border-radius:10px;box-shadow:0 8px 20px -6px rgba(0,0,0,.6)}
+.brand-name{color:var(--teal-text);white-space:nowrap}.brand-name b{color:var(--coral);font-weight:800}
 #who{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;min-width:0}
 #who span:last-child{max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:560px){#who span:last-child{display:none}.brand{font-size:16px}.brand .logo{width:32px;height:32px}}
@@ -267,31 +268,36 @@ dialog.working::after{content:"";position:absolute;z-index:2;top:50%;left:50%;wi
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}#busy .spinner,dialog.working::after{animation:spin 1.6s linear infinite!important}}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
-<linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b3a52"/><stop offset="1" stop-color="#0f172a"/></linearGradient>
-<linearGradient id="lg-coral" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a5c"/><stop offset=".55" stop-color="#ff5a36"/><stop offset="1" stop-color="#e4472b"/></linearGradient>
-<linearGradient id="lg-teal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6ef0dc"/><stop offset=".5" stop-color="#2dd4bf"/><stop offset="1" stop-color="#0f9488"/></linearGradient>
-<clipPath id="lg-top"><rect x="190" y="90" width="140" height="150"/></clipPath>
+<linearGradient id="fk-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b3a52"/><stop offset="1" stop-color="#0f172a"/></linearGradient>
+<linearGradient id="fk-card" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b263a"/><stop offset="1" stop-color="#141d2e"/></linearGradient>
+<linearGradient id="fk-teal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6ef0dc"/><stop offset=".5" stop-color="#2dd4bf"/><stop offset="1" stop-color="#14a594"/></linearGradient>
 <symbol id="logo" viewBox="0 0 512 512">
-<rect width="512" height="512" rx="116" fill="url(#lg-bg)"/>
+<rect width="512" height="512" rx="116" fill="url(#fk-bg)"/>
 <rect x="3" y="3" width="506" height="506" rx="113" fill="none" stroke="#fff" stroke-opacity=".09" stroke-width="6"/>
-<g fill="none" stroke-width="50" stroke-linecap="round" stroke-linejoin="round">
-<path d="M284.3 185.3A110 110 0 1 0 310 256H240" stroke="url(#lg-coral)"/>
-<path d="M399.7 182.4A110 110 0 1 0 399.7 329.6" stroke="url(#lg-teal)" stroke-opacity=".93"/>
-<path d="M284.3 185.3A110 110 0 1 0 310 256" stroke="url(#lg-coral)" clip-path="url(#lg-top)"/>
-<path d="M310 256H240" stroke="url(#lg-coral)"/>
+<g>
+<path d="M64 140a40 40 0 0 1 40-40h304a40 40 0 0 1 40 40v248a40 40 0 0 1-40 40H214l-52 46 2-46h-60a40 40 0 0 1-40-40z" fill="url(#fk-card)" stroke="#000" stroke-opacity=".25" stroke-width="4"/>
+<path d="M64 172v-32a40 40 0 0 1 40-40h304a40 40 0 0 1 40 40v32z" fill="url(#fk-teal)"/>
+<g fill="#5eead4" stroke="#0f172a" stroke-width="8"><rect x="156" y="62" width="28" height="72" rx="14"/><rect x="242" y="62" width="28" height="72" rx="14"/><rect x="328" y="62" width="28" height="72" rx="14"/></g>
+<g fill="#cbd5e1"><circle cx="214" cy="204" r="9"/><circle cx="263" cy="204" r="9"/><circle cx="312" cy="204" r="9"/><circle cx="361" cy="204" r="9"/><circle cx="410" cy="204" r="9"/><circle cx="410" cy="250" r="9"/><circle cx="410" cy="296" r="9"/></g>
+<g fill="none" stroke="#ff6340" stroke-width="21" stroke-linecap="round" stroke-linejoin="round" transform="translate(104 236)">
+<path d="M0 70V0h40M0 34h32"/>
+<path d="M72 70V0h24a18 18 0 0 1 0 36H72M92 36l24 34"/>
+<path d="M188 0h-40v70h40M148 35h34"/>
+<path d="M260 0h-40v70h40M220 35h34"/>
 </g>
-<g transform="translate(350 262)">
-<rect x="-9" y="1" width="118" height="106" rx="26" fill="#0f172a"/>
-<rect x="0" y="10" width="100" height="88" rx="18" fill="#1e293b"/>
-<path d="M0 28a18 18 0 0 1 18-18h64a18 18 0 0 1 18 18v10H0z" fill="url(#lg-coral)"/>
-<rect x="23" y="-1" width="14" height="26" rx="7" fill="#f8fafc" stroke="#0f172a" stroke-width="5"/>
-<rect x="63" y="-1" width="14" height="26" rx="7" fill="#f8fafc" stroke="#0f172a" stroke-width="5"/>
-<rect x="14" y="50" width="18" height="14" rx="4" fill="#ff8a5c"/><rect x="41" y="50" width="18" height="14" rx="4" fill="#fde7dc"/><rect x="68" y="50" width="18" height="14" rx="4" fill="#2dd4bf"/>
-<rect x="14" y="72" width="18" height="14" rx="4" fill="#fde7dc"/><rect x="41" y="72" width="18" height="14" rx="4" fill="#2dd4bf"/><rect x="68" y="72" width="18" height="14" rx="4" fill="#ff8a5c"/>
+<g fill="none" stroke="#2dd4bf" stroke-width="17" stroke-linecap="round" stroke-linejoin="round" transform="translate(118 353) scale(.84)">
+<path d="M0 0v58M30 18L5 42M14 34l18 24"/>
+<path d="M95 18v40"/><circle cx="75" cy="38" r="20"/>
+<path d="M142 0v58"/><circle cx="162" cy="38" r="20"/>
+<path d="M205 38h40a20 20 0 1 0-12.2 18.4"/>
+<path d="M268 0v58M268 38a16 20 0 0 1 32 0v20"/>
+<path d="M323 14a14 14 0 1 1 21 12c-6 3-7 7-7 13"/>
+<circle cx="337" cy="59" r="9.5" fill="#2dd4bf" stroke="none"/>
+</g>
 </g>
 </symbol></defs></svg>
 <div id="scroll"><div id="shell">
-<header class="topbar"><span class="brand"><svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><use href="#logo"/></svg>Common Hours</span><span id="who"></span><button id="out" class="ghost small" hidden>Sign out</button></header>
+<header class="topbar"><span class="brand"><svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><use href="#logo"/></svg><span class="brand-name"><b>FREE</b> ka beh?</span></span><span id="who"></span><button id="out" class="ghost small" hidden>Sign out</button></header>
 <nav id="nav" aria-label="Workspace" hidden></nav>
 <main><div id="view"></div></main>
 <footer>Scheduling time zone · Manila, Philippines (UTC+8)</footer>
@@ -672,17 +678,17 @@ function profile(){
 }
 
 /* Notifications. Browsers only let a top-level page ask for notification permission, and this app
-   runs in Apps Script's sandboxed frame. So the Common Hours site (the installable app shell)
+   runs in Apps Script's sandboxed frame. So the FREE ka beh? site (the installable app shell)
    asks for permission and shows the notifications; this page sends it your upcoming events. */
 const SHELL_ORIGIN='https://dtejada3.github.io';
 let bridge=null, pollTimer=0;
 function toShell(msg){try{if(window.top!==window)window.top.postMessage(msg,SHELL_ORIGIN);}catch(_){}}
 function notifyCard(){
   const p=bridge&&bridge.permission;
-  const body=!bridge?'<p class="sub">Open Common Hours from <a href="'+APP_URL+'">'+APP_URL.replace('https://','')+'</a> or the installed app to get notifications. Reminder emails arrive either way.</p>'
-    :p==='granted'?'<p class="sub">On for this device: alerts for new invitations, 15 minutes before events start, and on reminder days while Common Hours is open or running in the background.</p>'+button('Send a test notification','testNotify')
-    :p==='denied'?'<p class="sub">Blocked by this browser. Allow notifications for dtejada3.github.io in your browser or phone settings, then reopen Common Hours.</p>'
-    :p==='unsupported'?'<p class="sub">This browser cannot show notifications. On iPhone or iPad, add Common Hours to your Home Screen first (iOS 16.4 or later).</p>'
+  const body=!bridge?'<p class="sub">Open FREE ka beh? from <a href="'+APP_URL+'">'+APP_URL.replace('https://','')+'</a> or the installed app to get notifications. Reminder emails arrive either way.</p>'
+    :p==='granted'?'<p class="sub">On for this device: alerts for new invitations, 15 minutes before events start, and on reminder days while FREE ka beh? is open or running in the background.</p>'+button('Send a test notification','testNotify')
+    :p==='denied'?'<p class="sub">Blocked by this browser. Allow notifications for dtejada3.github.io in your browser or phone settings, then reopen the app.</p>'
+    :p==='unsupported'?'<p class="sub">This browser cannot show notifications. On iPhone or iPad, add FREE ka beh? to your Home Screen first (iOS 16.4 or later).</p>'
     :'<p class="sub">Get an alert when you are invited to an event and 15 minutes before it starts.</p>'+button('Turn on notifications','enableNotify','','');
   return '<section class="card" id="notifyCard"><h2>Notifications</h2>'+body+'</section>';
 }
@@ -732,7 +738,7 @@ function ask(title,text,label,task,cls='danger'){
 }
 const groupTask=(action,extra={})=>async()=>{const r=await rpc(action,{group:current().id,...extra});await reloadState();return r.message||'';};
 async function copyInvite(code){
-  const text='Join "'+current().title+'" on Common Hours. Sign in at '+APP_URL+' and enter invite code '+code+' under Groups.';
+  const text='Join "'+current().title+'" on FREE ka beh? Sign in at '+APP_URL+' and enter invite code '+code+' under Groups.';
   try{await navigator.clipboard.writeText(text);return say('Invite copied. Paste it into a message.');}catch(_){}
   const area=document.createElement('textarea');area.value=text;area.style.cssText='position:fixed;opacity:0';document.body.append(area);area.select();
   let copied=false;try{copied=document.execCommand('copy');}catch(_){}
