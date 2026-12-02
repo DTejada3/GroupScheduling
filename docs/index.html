@@ -7,20 +7,38 @@
   <meta name="description" content="See when your group is free and book time together.">
   <meta name="theme-color" content="#0f172a">
   <meta name="color-scheme" content="dark">
-  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/icon-32.png" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Common Hours">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <style>
     html, body { margin: 0; height: 100%; background: #0f172a; color: #e2e8f0; font: 15px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; }
-    body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+    /* Installed on iOS with a black-translucent status bar, the page runs under the status bar and
+       home indicator. Safe-area insets do not reach into the embedded app, so pad here. */
+    body { box-sizing: border-box; display: flex; flex-direction: column; height: 100vh; height: 100dvh;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
     iframe { flex: 1; display: block; width: 100%; min-height: 0; border: 0; }
     [hidden] { display: none !important; }
-    .bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top)); background: #1e293b; border-bottom: 1px solid rgba(148, 163, 184, .2); }
+    .bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #1e293b; border-bottom: 1px solid rgba(148, 163, 184, .2); }
+    /* Subtle Add to Home Screen tip for Safari on iPhone (bottom, by the Share button) and iPad (top). */
+    .ios-tip { position: relative; display: flex; align-items: center; gap: 10px; margin: 8px 10px; padding: 10px 6px 10px 12px; border-radius: 14px;
+      background: rgba(30, 41, 59, .96); border: 1px solid rgba(148, 163, 184, .28); box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .8);
+      font-size: 14px; line-height: 1.35; animation: tip-in .4s ease-out; }
+    .ios-tip.top { order: -1; }
+    .ios-tip img { width: 32px; height: 32px; flex: none; border-radius: 8px; }
+    .ios-tip p { margin: 0; flex: 1; min-width: 0; }
+    .ios-tip span { color: #94a3b8; }
+    .ios-tip svg { width: 15px; height: 15px; vertical-align: -2px; fill: none; stroke: #2dd4bf; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .ios-tip .close { flex: none; width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: #94a3b8; font: 600 22px/1 system-ui; cursor: pointer; }
+    .ios-tip .close:focus-visible { outline: 3px solid #2dd4bf; outline-offset: 2px; }
+    .ios-tip:not(.top)::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg);
+      background: rgba(30, 41, 59, .96); border-right: 1px solid rgba(148, 163, 184, .28); border-bottom: 1px solid rgba(148, 163, 184, .28); }
+    @keyframes tip-in { from { opacity: 0; transform: translateY(8px); } }
+    @media (prefers-reduced-motion: reduce) { .ios-tip { animation: none; } }
     .bar img { width: 36px; height: 36px; flex: none; }
     .bar p { margin: 0; flex: 1; min-width: 0; }
     .bar span { color: #94a3b8; font-size: 14px; }
@@ -49,6 +67,11 @@
   </div>
   <iframe id="app" title="Common Hours group scheduling" allow="clipboard-write"
     src="https://script.google.com/macros/s/AKfycbxw_zezEEaFxkS2c43rGPZXrzAowoQvgDBtZuaEb-1_CknWRScBaEjW_uW1jsa749EjSA/exec"></iframe>
+  <div class="ios-tip" id="iosTip" role="note" aria-label="Install tip" hidden>
+    <img src="icons/apple-touch-icon.png" alt="">
+    <p><strong>Install Common Hours</strong><br><span>Tap <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M8 11H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/></svg> Share, then “Add to Home Screen”.</span></p>
+    <button class="close" id="iosTipClose" type="button" aria-label="Dismiss install tip">×</button>
+  </div>
   <script src="notify.js"></script>
   <script>
     'use strict';
@@ -80,13 +103,23 @@
     });
     addEventListener('appinstalled', () => { installBar.hidden = true; });
 
-    // Safari on iPhone and iPad installs through the Share menu instead.
-    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (ios && !standalone && !dismissed()) {
-      document.getElementById('installText').textContent = 'Tap Share, then “Add to Home Screen”.';
-      installButton.hidden = true;
-      installBar.hidden = false;
+    // Safari on iPhone and iPad installs through the Share menu, so show a short tip there instead.
+    // Other iOS browsers and in-app browsers are skipped; once installed, the app runs standalone.
+    const ua = navigator.userAgent;
+    const ipad = /ipad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const ios = ipad || /iphone|ipod/i.test(ua);
+    const safari = ios && /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|YaBrowser|DuckDuckGo|FBAN|FBAV|Instagram|Line\/|Snapchat/i.test(ua);
+    const IOS_TIP_KEY = 'iosTipDismissedAt';
+    const iosTip = document.getElementById('iosTip');
+    const tipDismissed = () => { try { return Date.now() - Number(localStorage.getItem(IOS_TIP_KEY) || 0) < 30 * 864e5; } catch (_) { return false; } };
+    if (safari && !standalone && !tipDismissed()) {
+      iosTip.classList.toggle('top', ipad);
+      setTimeout(() => { iosTip.hidden = false; }, 1500);
     }
+    document.getElementById('iosTipClose').addEventListener('click', () => {
+      iosTip.hidden = true;
+      try { localStorage.setItem(IOS_TIP_KEY, String(Date.now())); } catch (_) {}
+    });
 
     /* Notifications. The scheduling app runs in Apps Script's sandboxed frame, where browsers do not
        allow notification permission, so this page asks for permission and shows the alerts. The app

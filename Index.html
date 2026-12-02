@@ -206,6 +206,15 @@ dialog{width:min(92vw,440px);max-height:82vh;padding:22px;border-radius:20px;bor
 dialog[open]{animation:pop .28s var(--ease)}
 dialog::backdrop{background:rgba(2,6,23,.62);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 dialog h2{font-size:21px}
+dialog form{margin-top:12px}
+dialog .actions .ic{width:18px;height:18px}
+.dialog-msg:empty{display:none}
+.dialog-msg{margin:0;padding:10px 12px;border-radius:10px;font-size:14px;font-weight:550;background:rgba(148,163,184,.12);border-left:4px solid var(--teal)}
+.dialog-msg[data-tone=error]{background:var(--coral-soft);border-left-color:var(--coral);color:#ffd0c2}
+.dialog-msg[data-tone=warn]{background:rgba(251,191,36,.12);border-left-color:#fbbf24}
+dialog.working{pointer-events:none}
+dialog.working::before{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;background:rgba(2,6,23,.55)}
+dialog.working::after{content:"";position:absolute;z-index:2;top:50%;left:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:4px solid rgba(148,163,184,.25);border-top-color:var(--coral);border-right-color:var(--teal);animation:spin .8s linear infinite}
 .avail h3{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-size:12.5px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:#cbd5e1}
 .avail h3 i{width:10px;height:10px;border-radius:50%;flex:none}
 .avail.yes h3 i{background:var(--teal);box-shadow:0 0 10px var(--teal)}
@@ -230,7 +239,7 @@ dialog h2{font-size:21px}
 .enter>*:nth-child(2),.enter .events>*:nth-child(2),.enter .grid>*:nth-child(2){animation-delay:.06s}
 .enter>*:nth-child(3),.enter .events>*:nth-child(3){animation-delay:.12s}
 .enter>*:nth-child(n+4),.enter .events>*:nth-child(n+4){animation-delay:.18s}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}#busy .spinner{animation:spin 1.6s linear infinite!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}#busy .spinner,dialog.working::after{animation:spin 1.6s linear infinite!important}}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
 <linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b3a52"/><stop offset="1" stop-color="#0f172a"/></linearGradient>
@@ -343,6 +352,8 @@ function setBusy(delta){
   busy.classList.toggle('on',on);busy.setAttribute('aria-hidden',String(!on));
   busy.setAttribute('role',on?'status':'presentation');
   shell.inert=on;shell.setAttribute('aria-busy',String(on));
+  // Open modal dialogs sit above the page overlay, so they get their own spinner.
+  document.querySelectorAll('dialog[open]').forEach(d=>{d.classList.toggle('working',on);d.setAttribute('aria-busy',String(on));});
 }
 function rpc(action,data={}){
   setBusy(1);
@@ -352,6 +363,9 @@ function rpc(action,data={}){
 function say(message,tone='ok'){
   clearTimeout(noticeTimer);
   notice.textContent=message||'';notice.dataset.tone=tone;
+  // The toast sits behind an open modal dialog, so repeat the message inside it.
+  const inDialog=document.querySelector('dialog[open] .dialog-msg');
+  if(inDialog){inDialog.textContent=tone==='busy'?'':message||'';inDialog.dataset.tone=tone;}
   if(message&&tone==='ok')noticeTimer=setTimeout(()=>{notice.textContent='';},5000);
 }
 // A task returns a message string, or {message, tone} for warnings.
@@ -372,14 +386,26 @@ async function run(task){
    the page runs in a sandboxed frame, so google.script.history (Apps Script's wrapper around
    pushState and popstate) is used there; plain History API elsewhere. */
 const gsHistory=window.google?.script?.history;
-let modalOpen=false, queuedView=null;
-function pushView(s){try{gsHistory?gsHistory.push(s):history.pushState(s,'');}catch(_){}}
-function replaceView(s){try{gsHistory?gsHistory.replace(s):history.replaceState(s,'');}catch(_){}}
-function goBack(){try{history.back();}catch(_){}}
+let modalOpen=false, queuedView=null, backPending=false, deferredOps=[], backTimer=0;
+function pushView(s){if(backPending)return void deferredOps.push(['push',s]);try{gsHistory?gsHistory.push(s):history.pushState(s,'');}catch(_){}}
+function replaceView(s){if(backPending)return void deferredOps.push(['replace',s]);try{gsHistory?gsHistory.replace(s):history.replaceState(s,'');}catch(_){}}
+// Our own Back (to drop a closed dialog's entry) is asynchronous. Until its pop arrives, new entries
+// wait, so a dialog opened right after another closes is not popped by the earlier Back.
+function goBack(){
+  backPending=true;clearTimeout(backTimer);
+  backTimer=setTimeout(()=>finishBack(),1500);
+  try{history.back();}catch(_){finishBack();}
+}
+function finishBack(){
+  clearTimeout(backTimer);backPending=false;
+  const ops=deferredOps;deferredOps=[];ops.forEach(([kind,s])=>kind==='push'?pushView(s):replaceView(s));
+}
 function showPage(){if(page==='Calendar')run(loadCalendar);else render();scroller.scrollTo({top:0});}
 function go(p){if(p===page)return;page=p;bookDay='';pushView({page:p});showPage();}
 function openModal(dialog,kind){dialog.showModal();modalOpen=true;pushView({page,modal:kind});}
 function onHistory(s){
+  // The pop caused by our own goBack(): nothing to change on screen.
+  if(backPending){finishBack();return;}
   s=s||{};
   if(modalOpen){modalOpen=false;pendingConfirm=null;document.querySelectorAll('dialog[open]').forEach(d=>d.close());}
   if(working){queuedView=s;return;}
@@ -395,7 +421,7 @@ if(gsHistory)gsHistory.setChangeHandler(e=>onHistory(e.state));
 else addEventListener('popstate',e=>onHistory(e.state));
 // Closing a dialog from the page (buttons, Escape, Android back gesture) also drops its history entry.
 function closeModal(dialog){const owned=modalOpen;modalOpen=false;if(dialog.open)dialog.close();if(owned)goBack();}
-document.addEventListener('cancel',e=>{if(e.target.tagName==='DIALOG'){e.preventDefault();closeModal(e.target);}},true);
+document.addEventListener('cancel',e=>{if(e.target.tagName==='DIALOG'){e.preventDefault();if(!working)closeModal(e.target);}},true);
 document.addEventListener('close',e=>{if(e.target.tagName==='DIALOG'&&modalOpen){modalOpen=false;goBack();}},true);
 async function loadCalendar(){
   calendarData=null;render();
@@ -541,6 +567,25 @@ function booking(){
     '<p class="hint">Everyone attending gets a reminder email that morning, plus an app notification if they turned notifications on. Busy guests get a heads-up in their RSVP email.</p>'+
     '<div class="actions"><button>Book and email guests</button><button type="submit" class="ghost" value="check">Check availability</button></div></form>');
 }
+function dayDetail(id){
+  const g=current(), free=new Set(calendarData.days[id]), mine=eventsOn(id);
+  const section=(title,cls,emails,empty)=>'<section class="avail '+cls+'"><h3><i></i>'+title+'<span class="count">'+emails.length+'</span></h3>'+
+    (emails.length?'<ul class="roster">'+emails.map(m=>'<li class="member">'+avatar(m,'sm')+'<span class="who-text"><b>'+memberLabel(m,g)+'</b></span></li>').join('')+'</ul>':'<p class="sub">'+empty+'</p>')+'</section>';
+  return '<h2 id="dayTitle">'+dateLabel(id,{weekday:'long',month:'long',day:'numeric'})+'</h2><p class="sub">Available means at least 30 free minutes that day, Manila time.</p>'+
+    (mine.length?'<section class="avail events"><h3><i></i>Your events<span class="count">'+mine.length+'</span></h3><ul class="mine">'+mine.map(e=>
+      '<li style="--accent:'+ACCENTS[hash(e.id)%ACCENTS.length]+'"><b>'+esc(e.title)+'</b><div class="sub">'+when(e)+' · '+esc(e.owner===state.me?'Organizer':e.responses[state.me])+'</div>'+
+      (e.description?'<p class="notes">'+esc(e.description)+'</p>':'')+'</li>').join('')+'</ul></section>':'')+
+    section('Available','yes',g.members.filter(m=>free.has(m)),'Nobody has 30 free minutes.')+
+    section('Not available','no',g.members.filter(m=>!free.has(m)),'Everyone is available.')+
+    '<div class="actions">'+button('Book on this day','bookDay',id,'')+button(icon('Availability')+'<span>Add busy block</span>','quickBlock',id)+button('Close','closeDialog')+'</div>';
+}
+// Same fields as the busy block form on My hours, pre-filled with the chosen date.
+function quickBlockForm(day){
+  return '<h2 id="dayTitle">Add busy block</h2><p class="sub">'+dateLabel(day,{weekday:'long',month:'long',day:'numeric'})+' · Only you see the label; your group sees you as busy.</p>'+
+    '<form data-action="block" data-quick="'+esc(day)+'">'+nameField('Private label','placeholder="Dentist, school run, focus time…"')+times(day)+
+    '<label>Repeats<select name="repeat"><option value="once">Once</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></label>'+
+    '<p class="dialog-msg" role="alert"></p><div class="actions"><button>Save busy block</button>'+button('Back','dayBack',day)+'</div></form>';
+}
 // Keeps the Select all button and the count in step with the member checkboxes.
 function updateWho(formEl){
   const boxes=[...formEl.querySelectorAll('[name=members]')], checked=boxes.filter(b=>b.checked).length;
@@ -652,6 +697,7 @@ view.addEventListener('submit',e=>{
     }
     if(action==='verify')input.email=address;
     const result=await rpc(action,input);
+    if(action==='block'&&f.dataset.quick){closeModal(f.closest('dialog'));await reloadState();return 'Busy block saved.';}
     if(action==='register'){address=input.email;mode='verify';pushView({auth:'verify'});render();return 'If registration is available, check your email.';}
     if(action==='check')return {message:result.message,tone:result.conflicts.length?'warn':'ok'};
     // Busy guests do not block a booking: the organizer confirms, then RSVP emails ask guests to confirm.
@@ -675,20 +721,10 @@ document.addEventListener('click',e=>{
   if(notice.dataset.tone!=='busy')say('');
   if(action==='addBreak'){const breaks=b.closest('fieldset').querySelector('.breaks');breaks.insertAdjacentHTML('beforeend',breakRow());breaks.lastElementChild.querySelector('input').focus();return;}
   if(action==='removeBreak'){b.closest('.break-row').remove();return;}
-  if(action==='day'){
-    const dialog=$('#dayDetail'), g=current(), free=new Set(calendarData.days[id]);
-    const section=(title,cls,emails,empty)=>'<section class="avail '+cls+'"><h3><i></i>'+title+'<span class="count">'+emails.length+'</span></h3>'+
-      (emails.length?'<ul class="roster">'+emails.map(m=>'<li class="member">'+avatar(m,'sm')+'<span class="who-text"><b>'+memberLabel(m,g)+'</b></span></li>').join('')+'</ul>':'<p class="sub">'+empty+'</p>')+'</section>';
-    const mine=eventsOn(id);
-    dialog.innerHTML='<h2 id="dayTitle">'+dateLabel(id,{weekday:'long',month:'long',day:'numeric'})+'</h2><p class="sub">Available means at least 30 free minutes that day, Manila time.</p>'+
-      (mine.length?'<section class="avail events"><h3><i></i>Your events<span class="count">'+mine.length+'</span></h3><ul class="mine">'+mine.map(e=>
-        '<li style="--accent:'+ACCENTS[hash(e.id)%ACCENTS.length]+'"><b>'+esc(e.title)+'</b><div class="sub">'+when(e)+' · '+esc(e.owner===state.me?'Organizer':e.responses[state.me])+'</div>'+
-        (e.description?'<p class="notes">'+esc(e.description)+'</p>':'')+'</li>').join('')+'</ul></section>':'')+
-      section('Available','yes',g.members.filter(m=>free.has(m)),'Nobody has 30 free minutes.')+
-      section('Not available','no',g.members.filter(m=>!free.has(m)),'Everyone is available.')+
-      '<div class="actions">'+button('Book on this day','bookDay',id,'')+button('Close','closeDialog')+'</div>';
-    openModal(dialog,'day');return;
-  }
+  if(action==='day'){const dialog=$('#dayDetail');dialog.innerHTML=dayDetail(id);openModal(dialog,'day');return;}
+  // The quick busy-block form replaces the day details inside the same dialog (same history entry).
+  if(action==='quickBlock'){const dialog=b.closest('dialog');dialog.innerHTML=quickBlockForm(id);dialog.querySelector('[name=title]').focus();return;}
+  if(action==='dayBack'){const dialog=b.closest('dialog');dialog.innerHTML=dayDetail(id);return;}
   if(action==='closeDialog'){pendingConfirm=null;closeModal(b.closest('dialog'));return;}
   if(action==='confirmYes'){const task=pendingConfirm;pendingConfirm=null;closeModal(confirmBox);if(task)run(task);return;}
   // Swap the day dialog's history entry for the Book page, so Back returns to the calendar.
