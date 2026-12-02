@@ -116,6 +116,15 @@ textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 4px rgba(4
 .avatar{--size:34px;display:inline-grid;place-items:center;flex:none;width:var(--size);height:var(--size);border-radius:50%;overflow:hidden;border:2px solid var(--bg);background:var(--hue,linear-gradient(135deg,#ff8a65,#ff5a36));color:#0f172a;font-weight:780;font-size:calc(var(--size) * .44);line-height:1}
 .avatar img{width:100%;height:100%;object-fit:cover}
 .avatar.xs{--size:20px;border-width:1.5px}.avatar.sm{--size:26px}.avatar.lg{--size:76px;border-width:3px;box-shadow:0 0 0 2px var(--coral)}
+/* Group avatars: circular like people, with a teal ring so they read as the whole group. */
+.avatar.group{border-color:var(--bg);box-shadow:0 0 0 2px var(--teal)}
+.avatar.group.lg{--size:64px;box-shadow:0 0 0 3px var(--teal),0 12px 26px -12px rgba(45,212,191,.7)}
+.avatar.cellgroup{--size:26px;margin:3px 0 0 2px}
+@media (min-width:760px){.avatar.cellgroup{--size:34px}}
+.group-head .ident{display:flex;align-items:center;gap:14px;min-width:0}
+.group-line{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-weight:650;color:#cbd5e1}
+.photo-form{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.photo-form .row{align-items:end}
 .stack{display:flex;align-items:center;min-width:0}
 .stack .avatar+.avatar{margin-left:-7px}
 .more{font-size:11px;font-weight:700;color:var(--muted);margin-left:3px}
@@ -389,23 +398,33 @@ const gsHistory=window.google?.script?.history;
 let modalOpen=false, queuedView=null, backPending=false, deferredOps=[], backTimer=0;
 function pushView(s){if(backPending)return void deferredOps.push(['push',s]);try{gsHistory?gsHistory.push(s):history.pushState(s,'');}catch(_){}}
 function replaceView(s){if(backPending)return void deferredOps.push(['replace',s]);try{gsHistory?gsHistory.replace(s):history.replaceState(s,'');}catch(_){}}
-// Our own Back (to drop a closed dialog's entry) is asynchronous. Until its pop arrives, new entries
-// wait, so a dialog opened right after another closes is not popped by the earlier Back.
+// Our own Back (to drop a closed dialog's entry) is asynchronous. Each one we start produces exactly
+// one pop, which is ignored however late it arrives. History writes wait for it, with a timeout so
+// a slow pop cannot hold them up indefinitely.
+let ownPops=0, earlyPush=null;
 function goBack(){
-  backPending=true;clearTimeout(backTimer);
-  backTimer=setTimeout(()=>finishBack(),1500);
-  try{history.back();}catch(_){finishBack();}
+  backPending=true;ownPops++;clearTimeout(backTimer);
+  backTimer=setTimeout(()=>finishBack(true),1500);
+  try{history.back();}catch(_){ownPops--;finishBack();}
 }
-function finishBack(){
+function finishBack(early=false){
   clearTimeout(backTimer);backPending=false;
-  const ops=deferredOps;deferredOps=[];ops.forEach(([kind,s])=>kind==='push'?pushView(s):replaceView(s));
+  const ops=deferredOps;deferredOps=[];
+  // If the pop is late, it will undo the last entry pushed here; remember it to put it back.
+  earlyPush=early?([...ops].reverse().find(([kind])=>kind==='push')||[])[1]||null:null;
+  ops.forEach(([kind,s])=>kind==='push'?pushView(s):replaceView(s));
 }
 function showPage(){if(page==='Calendar')run(loadCalendar);else render();scroller.scrollTo({top:0});}
 function go(p){if(p===page)return;page=p;bookDay='';pushView({page:p});showPage();}
 function openModal(dialog,kind){dialog.showModal();modalOpen=true;pushView({page,modal:kind});}
 function onHistory(s){
   // The pop caused by our own goBack(): nothing to change on screen.
-  if(backPending){finishBack();return;}
+  if(ownPops>0){
+    ownPops--;
+    if(backPending)finishBack();
+    else if(earlyPush){const s=earlyPush;earlyPush=null;pushView(s);}
+    return;
+  }
   s=s||{};
   if(modalOpen){modalOpen=false;pendingConfirm=null;document.querySelectorAll('dialog[open]').forEach(d=>d.close());}
   if(working){queuedView=s;return;}
@@ -432,6 +451,11 @@ async function loadCalendar(){
 async function reloadState(){state=await rpc('state');syncShell();if(page==='Calendar')await loadCalendar();else render();}
 function signOut(){if(state)toShell({type:'ch:signout'});rememberToken('');replaceView({auth:'login'});state=null;mode='login';selected='';page='Calendar';month='';calendarData=null;bookDay='';render();}
 function personName(email){return state.profiles[email]?.name||email;}
+// The group photo, or the first letter of the group name.
+function groupAvatar(g,cls=''){
+  return '<span class="avatar group '+cls+'" style="--hue:'+HUES[hash(g.id)%HUES.length]+'" aria-hidden="true">'+
+    (g.photo?'<img src="'+esc(g.photo)+'" alt="">':esc((Array.from(g.title.trim())[0]||'G').toLocaleUpperCase()))+'</span>';
+}
 function avatar(email,cls=''){
   const p=state.profiles[email]||{}, name=p.name||email;
   return '<span class="avatar '+cls+'" style="--hue:'+HUES[hash(email)%HUES.length]+'" aria-hidden="true">'+(p.photo?'<img src="'+esc(p.photo)+'" alt="">':esc(Array.from(name)[0].toLocaleUpperCase()))+'</span>';
@@ -480,12 +504,15 @@ function calendar(){
   const first=c.month+'-01', offset=new Date(first).getUTCDay(), total=g.members.length;
   const cells=Object.entries(c.days).sort().map(([day,emails],i)=>{
     const past=day<c.today, shown=emails.slice(0,4), more=emails.length-shown.length, mine=eventsOn(day).length;
-    return '<button type="button" class="datebox" style="--fill:'+(past||!total?0:(emails.length/total).toFixed(2))+';--i:'+i+'" data-do="day" data-id="'+day+'" aria-label="'+dateLabel(day,{month:'long',day:'numeric'})+', '+emails.length+' of '+total+' available'+(mine?', '+mine+' of your events':'')+'"'+
-      (day===c.today?' aria-current="date"':'')+(past?' disabled':'')+'><span class="num"><b>'+Number(day.slice(-2))+'</b><span class="right">'+(mine?'<i class="evdot" aria-hidden="true"></i>':'')+(!past&&emails.length?'<span class="count">'+emails.length+'</span>':'')+'</span></span><span class="stack">'+
-      shown.map(m=>avatar(m,'xs')).join('')+(more>0?'<span class="more">+'+more+'</span>':'')+'</span></button>';
+    // Everyone free: just the group icon. Otherwise: only the members who are free.
+    const everyone=!past&&total>0&&emails.length===total;
+    const faces=everyone?groupAvatar(g,'cellgroup'):shown.map(m=>avatar(m,'xs')).join('')+(more>0?'<span class="more">+'+more+'</span>':'');
+    return '<button type="button" class="datebox'+(everyone?' everyone':'')+'" style="--fill:'+(past||!total?0:(emails.length/total).toFixed(2))+';--i:'+i+'" data-do="day" data-id="'+day+'" aria-label="'+dateLabel(day,{month:'long',day:'numeric'})+', '+(everyone?'everyone available':emails.length+' of '+total+' available')+(mine?', '+mine+' of your events':'')+'"'+
+      (day===c.today?' aria-current="date"':'')+(past?' disabled':'')+'><span class="num"><b>'+Number(day.slice(-2))+'</b><span class="right">'+(mine?'<i class="evdot" aria-hidden="true"></i>':'')+(!past&&emails.length&&!everyone?'<span class="count">'+emails.length+'</span>':'')+'</span></span><span class="stack">'+
+      faces+'</span></button>';
   }).join('');
-  return html+card('<div class="monthbar"><h2>'+dateLabel(first,{month:'long',year:'numeric'})+'</h2>'+iconButton('prev','month','-1','Previous month')+iconButton('next','month','1','Next month')+'</div>'+
-    '<p class="legend"><i></i>Faces show members with at least 30 free minutes, Manila time. A coral dot marks your events. Select a day for details or to book.</p>'+
+  return html+card('<div class="group-line">'+groupAvatar(g,'sm')+esc(g.title)+'</div><div class="monthbar"><h2>'+dateLabel(first,{month:'long',year:'numeric'})+'</h2>'+iconButton('prev','month','-1','Previous month')+iconButton('next','month','1','Next month')+'</div>'+
+    '<p class="legend"><i></i>The group icon means everyone has at least 30 free minutes (Manila time). Otherwise you see only the members who are free. A coral dot marks your events.</p>'+
     '<div class="monthgrid'+(calendarFresh?' fresh':'')+'">'+weekdays.map(d=>'<span class="weekday">'+d.slice(0,3)+'</span>').join('')+'<span aria-hidden="true"></span>'.repeat(offset)+cells+'</div>')+
     '<dialog id="dayDetail" aria-labelledby="dayTitle"></dialog>';
 }
@@ -546,9 +573,12 @@ function groups(){
   let html=state.groups.length>1?'<div class="toolbar">'+picker()+'</div>':'';
   if(g){
     const owner=g.owner===state.me, count=g.members.length;
-    html+=card('<div class="group-head"><div><h2>'+esc(g.title)+'</h2><p class="sub">'+count+' member'+(count===1?'':'s')+(owner?' · You own this group':'')+'</p></div></div>'+
+    html+=card('<div class="group-head"><div class="ident">'+groupAvatar(g,'lg')+'<div><h2>'+esc(g.title)+'</h2><p class="sub">'+count+' member'+(count===1?'':'s')+(owner?' · You own this group':'')+'</p></div></div></div>'+
       '<ul class="roster">'+g.members.map(m=>'<li class="member">'+avatar(m)+'<span class="who-text"><b>'+memberLabel(m,g)+'</b>'+(owner?'<small>'+esc(m)+'</small>':'')+'</span>'+
-        (m===g.owner?'<span class="badge">Owner</span>':m===state.me?'<span class="badge teal">You</span>':'')+(owner&&m!==state.me?button('Remove','removeMember',m,'danger small'):'')+'</li>').join('')+'</ul>');
+        (m===g.owner?'<span class="badge">Owner</span>':m===state.me?'<span class="badge teal">You</span>':'')+(owner&&m!==state.me?button('Remove','removeMember',m,'danger small'):'')+'</li>').join('')+'</ul>'+
+      (owner?'<form class="photo-form" data-action="groupPhoto"><h3>Group photo</h3><p class="sub">Shown in a circle on the calendar on days when everyone is free. Without a photo, the first letter of the group name is used.</p>'+
+        '<label>Photo<input type="file" name="picture" accept="image/jpeg,image/png,image/webp"></label>'+
+        (g.photo?'<label class="check"><input type="checkbox" name="removePhoto">Remove current photo</label>':'')+'<button>Save group photo</button></form>':''));
     if(owner)html+='<div class="grid">'+card(inviteCodePanel(g))+card('<h2>Invite by email</h2><p class="sub">We email them a one-time code that works for 7 days.</p>'+form('invite',field('Email address','email','email','autocomplete="off"'),'Send invitation'))+'</div>'+
       card('<h2>Rename group</h2>'+form('rename',nameField('Group name','value="'+esc(g.title)+'"'),'Rename group'));
   }
@@ -690,6 +720,12 @@ view.addEventListener('submit',e=>{
   if(state&&current())input.group=current().id;
   const booked=async r=>{page='Schedule';bookDay='';replaceView({page});await reloadState();return r.message;};
   run(async()=>{
+    if(action==='groupPhoto'){
+      const file=data.get('picture');delete input.picture;
+      input.removePhoto=data.has('removePhoto');
+      if(file?.size)input.photo=await photoThumbnail(file);
+      else if(!input.removePhoto)throw Error('Choose a photo to upload.');
+    }
     if(action==='profile'){
       const file=data.get('picture');delete input.picture;
       input.removePhoto=data.has('removePhoto');

@@ -185,8 +185,9 @@ function normalizeCode_(raw) {
 
 // Group join codes are visible only to the group owner.
 function groupView_(group, me) {
-  const {row, joinCode, ...rest} = group;
-  return group.owner === me ? {...rest, joinCode:joinCode || ''} : rest;
+  const {row, joinCode, photoId, ...rest} = group;
+  const view = {...rest, photo:photoData_(photoId)};
+  return group.owner === me ? {...view, joinCode:joinCode || ''} : view;
 }
 
 const MAX_RANGE_DAYS = 31;
@@ -348,37 +349,68 @@ function profileDirectory_(rows, groups, me) {
   const profiles = {};
   for (const u of rows) {
     if (u.type !== 'user' || !visible.has(u.email)) continue;
-    let photo = '';
-    if (u.photoId) {
-      const cache = CacheService.getScriptCache();
-      photo = cache.get(u.photoId);
-      if (!photo) {
-        try {
-          const bytes = DriveApp.getFileById(u.photoId).getBlob().getBytes();
-          photo = 'data:image/jpeg;base64,' + Utilities.base64Encode(bytes);
-          cache.put(u.photoId, photo, 3600);
-        } catch (_) { photo = ''; }
-      }
-    }
-    profiles[u.email] = {name:u.displayName || '', photo};
+    profiles[u.email] = {name:u.displayName || '', photo:photoData_(u.photoId)};
   }
   return profiles;
+}
+
+// A stored 128px JPEG as a data URL, cached for an hour.
+function photoData_(id) {
+  if (!id) return '';
+  const cache = CacheService.getScriptCache();
+  let photo = cache.get(id);
+  if (!photo) {
+    try {
+      photo = 'data:image/jpeg;base64,' + Utilities.base64Encode(DriveApp.getFileById(id).getBlob().getBytes());
+      cache.put(id, photo, 3600);
+    } catch (_) { photo = ''; }
+  }
+  return photo;
+}
+
+// Validates a base64 JPEG thumbnail from the browser and returns its bytes.
+function jpeg_(base64) {
+  require_(typeof base64 === 'string' && base64.length <= 32000 &&
+    /^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(base64), 'Choose a smaller JPEG photo.');
+  const bytes = Utilities.base64Decode(base64);
+  require_(bytes.length >= 4 && (bytes[bytes.length-2] & 255) === 255 &&
+    (bytes[bytes.length-1] & 255) === 217, 'Invalid photo.');
+  return bytes;
+}
+
+function savePhoto_(user, bytes, name) {
+  ensureUserFolder_(user);
+  return DriveApp.getFolderById(user.folderId).createFile(Utilities.newBlob(bytes, 'image/jpeg', name)).getId();
+}
+
+function trashPhoto_(id) {
+  if (!id) return;
+  try { DriveApp.getFileById(id).setTrashed(true); } catch (_) { /* Already gone. */ }
+  CacheService.getScriptCache().remove(id);
 }
 
 function saveProfile_(db, user, input) {
   user.displayName = title_(input.displayName);
   if (input.photo) {
-    require_(typeof input.photo === 'string' && input.photo.length <= 32000 &&
-      /^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(input.photo), 'Choose a smaller JPEG photo.');
-    const bytes = Utilities.base64Decode(input.photo);
-    require_(bytes.length >= 4 && (bytes[bytes.length-2] & 255) === 255 &&
-      (bytes[bytes.length-1] & 255) === 217, 'Invalid photo.');
-    ensureUserFolder_(user);
-    const file = DriveApp.getFolderById(user.folderId).createFile(Utilities.newBlob(bytes,'image/jpeg','Profile photo.jpg'));
-    user.photoId = file.getId();
+    user.photoId = savePhoto_(user, jpeg_(input.photo), 'Profile photo.jpg');
   } else if (input.removePhoto === true) {
     delete user.photoId;
   }
+  db.save(user);
+}
+
+// Group photos live in the owner's folder. Replacing or removing one trashes the old file.
+function saveGroupPhoto_(db, user, group, input) {
+  if (input.photo) {
+    const id = savePhoto_(user, jpeg_(input.photo), 'Group photo - ' + group.title + '.jpg');
+    trashPhoto_(group.photoId);
+    group.photoId = id;
+  } else {
+    require_(input.removePhoto === true && group.photoId, 'Choose a photo to upload.');
+    trashPhoto_(group.photoId);
+    delete group.photoId;
+  }
+  db.save(group);
   db.save(user);
 }
 
@@ -578,9 +610,13 @@ function request(action, token, input) {
     if (action === 'create') {
       const created = db.save({type:'group', id:secret_(), title:title_(input.title), owner:me, members:[me]});
       return {message:'Group created.', group:created.id};
-    } else if (['rename','invite','joinCode','clearJoinCode','removeMember'].includes(action)) {
+    } else if (['rename','invite','joinCode','clearJoinCode','removeMember','groupPhoto'].includes(action)) {
       require_(group && group.owner === me, 'Only the group owner can do that.');
       if (action === 'rename') { group.title = title_(input.title); db.save(group); }
+      else if (action === 'groupPhoto') {
+        saveGroupPhoto_(db, user, group, input);
+        return {message:input.photo ? 'Group photo saved.' : 'Group photo removed.'};
+      }
       else if (action === 'joinCode') {
         const fresh = !group.joinCode;
         group.joinCode = joinCode_(db.rows.filter(r => r.type === 'group'));
