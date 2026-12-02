@@ -1,12 +1,37 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><base target="_top"><title>Common Hours</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><base target="_top"><title>Common Hours</title>
 <style>
 :root{color-scheme:light;--ink:#153f36;--paper:#faf9f3;--line:#d6daca;--green:#1f5847;--lime:#d9ed9f}*{box-sizing:border-box}body{margin:0;background:var(--paper);font:16px/1.5 "Segoe UI",Arial,sans-serif;color:var(--ink)}header,main,footer{max-width:1024px;margin:auto;padding:22px clamp(18px,5vw,60px)}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:12px}.brand{font: bold 24px Georgia,serif;letter-spacing:-1px}.mark{display:inline-block;vertical-align:-3px;margin-right:10px;width:21px;height:21px;border:5px solid var(--green);border-radius:50%;box-shadow:inset -4px 0 var(--lime)}main{min-height:75vh}h1,h2{font-family:Georgia,serif;font-weight:500;letter-spacing:-.04em;line-height:1.1}h1{font-size:clamp(40px,7vw,76px);margin:32px 0 18px}h2{font-size:29px;margin:0 0 16px}p{margin:8px 0 18px}button,input,select{font:inherit}button{background:var(--green);color:white;border:1px solid transparent;border-radius:7px;padding:9px 15px;cursor:pointer}button.alt,nav button{background:transparent;border-color:var(--line);color:var(--ink)}button:disabled{opacity:.55;cursor:wait}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #528bae;outline-offset:2px}nav,.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 22px}nav button[aria-current=page]{background:var(--lime);border-color:var(--lime)}section,.card{background:white;border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,32px);margin:16px 0}.auth{max-width:500px}.sub{color:#52695f}form{display:grid;gap:12px;margin:14px 0}label{display:grid;gap:4px;font-weight:600;font-size:14px}input,select{min-width:0;width:100%;background:#fff;border:1px solid #a8b5aa;border-radius:6px;padding:10px;color:var(--ink)}input[type=checkbox]{width:auto;accent-color:var(--green)}.check{display:flex;align-items:center;gap:8px}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}.grid section{margin:0}form button{justify-self:start}.item{padding:16px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.item strong{font-size:19px}.pill{font-size:13px;background:var(--lime);padding:3px 9px;border-radius:12px;display:inline-block;margin-right:8px}fieldset{border:1px solid var(--line);border-radius:6px}#notice:empty{display:none}#notice{padding:12px 16px;background:#eef0da;border-radius:7px;position:sticky;top:6px;z-index:1}footer{font-size:14px;color:#52695f;border-top:1px solid var(--line)}[hidden]{display:none!important}@media(max-width:520px){header,main{padding:16px}nav{gap:4px}nav button{padding:8px 11px}}
+/* Start with a single column so the form also fits a narrow embedded viewport. */
+header, main, footer { width: 100%; padding: 16px; }
+p, label, #notice { overflow-wrap: anywhere; }
+form, fieldset, label, section, .grid > *, .row > * { min-width: 0; }
+.grid, .row { grid-template-columns: minmax(0, 1fr); }
+input, select { font-size: 16px; }
+button, input:not([type=checkbox]), select, .check { min-height: 44px; }
+@media (min-width: 36rem) {
+  header, main, footer { padding: 22px clamp(24px, 5vw, 60px); }
+  .row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); }
+}
+@media (min-width: 48rem) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 </style></head><body><header><span class="brand"><i class="mark" aria-hidden="true"></i>Common Hours</span><button id="out" class="alt" hidden>Sign out</button></header><main><div id="notice" role="status" aria-live="polite"></div><div id="view"></div></main><footer>Scheduling time zone · Manila, Philippines (UTC+8)</footer>
 <script>
 'use strict';
 const view = document.querySelector('#view'), notice = document.querySelector('#notice'), out = document.querySelector('#out');
-let token = sessionStorage.getItem('commonHours') || '', state, page = 'Schedule', mode = 'login', address = '', selected = '', working = false;
+// Browsers may disable storage for embedded third-party pages.
+let session;
+try { session = window.sessionStorage; } catch (_) { /* Use memory for this visit. */ }
+let token = '', state, page = 'Schedule', mode = 'login', address = '', selected = '', working = false;
+try { token = session?.getItem('commonHours') || ''; } catch (_) { session = null; }
+function rememberToken(value) {
+  token = value;
+  try {
+    if (value) session?.setItem('commonHours', value);
+    else session?.removeItem('commonHours');
+  } catch (_) { session = null; }
+}
 const esc = v => String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const field = (label,name,type='text',attrs='') => '<label>'+label+'<input required type="'+type+'" name="'+name+'" '+attrs+'></label>';
 const nameField = label => field(label,'title','text','maxlength="100"');
@@ -20,7 +45,7 @@ function rpc(action,data={}) {
   return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).request(action,token,data));
 }
 async function reloadState(){state=await rpc('state');render();}
-function signOut(){sessionStorage.removeItem('commonHours');token='';state=null;mode='login';selected='';page='Schedule';render();}
+function signOut(){rememberToken('');state=null;mode='login';selected='';page='Schedule';render();}
 function render(){
   out.hidden=!state;
   if (!state){
@@ -77,7 +102,7 @@ view.addEventListener('submit',e=>{
     const result=await rpc(action,input);
     if(action==='register'){address=input.email;mode='verify';render();return 'If registration is available, check your email.';}
     if(action==='check')return result.message;
-    if(result.token){token=result.token;sessionStorage.setItem('commonHours',token);}
+    if(result.token)rememberToken(result.token);
     if(action==='book')page='Schedule';
     await reloadState();return result.message||({invite:'Invitation emailed.',block:'Busy block saved.',join:'Group joined.',create:'Group created.',rename:'Group renamed.'}[action]||'');
   });

@@ -5,7 +5,8 @@ const HOUR = 3600000;
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index').setTitle('Common Hours')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 function require_(condition, message) {
