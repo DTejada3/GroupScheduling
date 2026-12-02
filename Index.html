@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><base target="_top"><title>Common Hours</title>
+<style>
+:root{color-scheme:light;--ink:#153f36;--paper:#faf9f3;--line:#d6daca;--green:#1f5847;--lime:#d9ed9f}*{box-sizing:border-box}body{margin:0;background:var(--paper);font:16px/1.5 "Segoe UI",Arial,sans-serif;color:var(--ink)}header,main,footer{max-width:1024px;margin:auto;padding:22px clamp(18px,5vw,60px)}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:12px}.brand{font: bold 24px Georgia,serif;letter-spacing:-1px}.mark{display:inline-block;vertical-align:-3px;margin-right:10px;width:21px;height:21px;border:5px solid var(--green);border-radius:50%;box-shadow:inset -4px 0 var(--lime)}main{min-height:75vh}h1,h2{font-family:Georgia,serif;font-weight:500;letter-spacing:-.04em;line-height:1.1}h1{font-size:clamp(40px,7vw,76px);margin:32px 0 18px}h2{font-size:29px;margin:0 0 16px}p{margin:8px 0 18px}button,input,select{font:inherit}button{background:var(--green);color:white;border:1px solid transparent;border-radius:7px;padding:9px 15px;cursor:pointer}button.alt,nav button{background:transparent;border-color:var(--line);color:var(--ink)}button:disabled{opacity:.55;cursor:wait}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #528bae;outline-offset:2px}nav,.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 22px}nav button[aria-current=page]{background:var(--lime);border-color:var(--lime)}section,.card{background:white;border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,32px);margin:16px 0}.auth{max-width:500px}.sub{color:#52695f}form{display:grid;gap:12px;margin:14px 0}label{display:grid;gap:4px;font-weight:600;font-size:14px}input,select{min-width:0;width:100%;background:#fff;border:1px solid #a8b5aa;border-radius:6px;padding:10px;color:var(--ink)}input[type=checkbox]{width:auto;accent-color:var(--green)}.check{display:flex;align-items:center;gap:8px}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}.grid section{margin:0}form button{justify-self:start}.item{padding:16px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.item strong{font-size:19px}.pill{font-size:13px;background:var(--lime);padding:3px 9px;border-radius:12px;display:inline-block;margin-right:8px}fieldset{border:1px solid var(--line);border-radius:6px}#notice:empty{display:none}#notice{padding:12px 16px;background:#eef0da;border-radius:7px;position:sticky;top:6px;z-index:1}footer{font-size:14px;color:#52695f;border-top:1px solid var(--line)}[hidden]{display:none!important}@media(max-width:520px){header,main{padding:16px}nav{gap:4px}nav button{padding:8px 11px}}
+</style></head><body><header><span class="brand"><i class="mark" aria-hidden="true"></i>Common Hours</span><button id="out" class="alt" hidden>Sign out</button></header><main><div id="notice" role="status" aria-live="polite"></div><div id="view"></div></main><footer>Scheduling time zone · America/Chicago (Central Time)</footer>
+<script>
+'use strict';
+const view = document.querySelector('#view'), notice = document.querySelector('#notice'), out = document.querySelector('#out');
+let token = sessionStorage.getItem('commonHours') || '', state, page = 'Schedule', mode = 'login', address = '', selected = '', working = false;
+const esc = v => String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const field = (label,name,type='text',attrs='') => '<label>'+label+'<input required type="'+type+'" name="'+name+'" '+attrs+'></label>';
+const nameField = label => field(label,'title','text','maxlength="100"');
+const emailField = () => field('Email address','email','email','autocomplete="email" value="'+esc(address)+'"');
+const pinField = () => field(mode==='verify'?'Choose a six-digit PIN':'Six-digit PIN','pin','password','pattern="[0-9]{6}" minlength="6" maxlength="6" inputmode="numeric" autocomplete="'+(mode==='verify'?'new-password':'current-password')+'"');
+const form = (action,fields,label) => '<form data-action="'+action+'">'+fields+'<button>'+label+'</button></form>';
+const button = (label,action,id='') => '<button type="button" class="alt" data-do="'+action+'" data-id="'+esc(id)+'">'+label+'</button>';
+const times = () => '<div class="row">'+field('Date','day','date')+field('From','start','time')+field('Until','end','time')+'</div>';
+const when = r => esc(r.day)+' · '+esc(r.start)+'–'+esc(r.end)+' CT';
+function rpc(action,data={}) {
+  return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).request(action,token,data));
+}
+async function reloadState(){state=await rpc('state');render();}
+function signOut(){sessionStorage.removeItem('commonHours');token='';state=null;mode='login';selected='';page='Schedule';render();}
+function render(){
+  out.hidden=!state;
+  if (!state){
+    const verify=mode==='verify', login=mode==='login';
+    view.innerHTML='<h1>'+(login?'Welcome back.':verify?'Check your inbox.':'Create an account.')+'</h1><section class="auth">'+
+      (verify?'<p>Enter the code emailed to '+esc(address)+' and choose your PIN.</p>':'')+
+      form(mode,(verify?field('Verification code','code','text','autocomplete="one-time-code"'):emailField())+(login||verify?pinField():''),login?'Sign in':verify?'Verify and sign in':'Email verification code')+
+      button(login?'Create an account':'Back to sign in',login?'registerMode':'loginMode')+'</section>';return;
+  }
+  const heading={Schedule:'Your schedule',Availability:'Your availability',Groups:'Your groups',Book:'Book an event'};
+  const nav=Object.keys(heading).map(p=>'<button data-do="page" data-id="'+p+'" aria-current="'+(p===page?'page':'false')+'">'+p+'</button>').join('');
+  view.innerHTML='<nav aria-label="Workspace">'+nav+'</nav><h1>'+heading[page]+'</h1><p class="sub">'+esc(state.me)+'</p>'+({Schedule:schedule,Availability:availability,Groups:groups,Book:booking}[page])();
+}
+function schedule(){
+  const events=[...state.events].sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start));
+  return '<section><h2>Group events</h2>'+(events.length?events.map(e=>{
+    const owner=e.owner===state.me;
+    const group=state.groups.find(g=>g.id===e.group);
+    return '<article class="item"><span class="pill">'+esc(e.responses[state.me])+'</span><strong>'+esc(e.title)+'</strong><p>'+when(e)+' · '+esc(group.title)+'</p><p>'+Object.entries(e.responses).map(([m,r])=>esc(m)+' ('+esc(r)+')').join(', ')+'</p>'+
+      (owner?(e.pending.length?button('Retry emails','retry',e.id):''):'<div class="actions">'+button('Going','Going',e.id)+button('Decline','Declined',e.id)+'</div>')+'</article>';
+  }).join(''):'<p>Your group bookings and RSVP invitations will appear here.</p>'+button('Book an event','page','Book'))+'</section>';
+}
+function availability(){
+  return '<div class="grid"><section><h2>Add a busy block</h2>'+form('block',nameField('Private label')+times()+'<label>Repeats<select name="repeat"><option value="once">Once</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></label>','Save block')+'</section><section><h2>Busy blocks</h2>'+
+    (state.blocks.map(b=>'<div class="item"><strong>'+esc(b.title)+'</strong><p>'+when(b)+' · '+esc(b.repeat)+'</p>'+button('Remove block','remove',b.id)+'</div>').join('')||'<p>You have no busy blocks.</p>')+'</section></div>';
+}
+function current(){return state.groups.find(g=>g.id===selected)||state.groups[0];}
+function picker(){return '<label>Group<select id="group">'+state.groups.map(g=>'<option value="'+esc(g.id)+'" '+(g===current()?'selected':'')+'>'+esc(g.title)+'</option>').join('')+'</select></label>';}
+function groups(){
+  const g=current();
+  return '<div class="grid"><section><h2>Create a group</h2>'+form('create',nameField('Group name'),'Create group')+'</section><section><h2>Join a group</h2>'+form('join',field('Emailed invite code','code'),'Join group')+'</section></div>'+
+    (g?'<section>'+picker()+'<h2 style="margin-top:20px">Members</h2><p>'+g.members.map(esc).join(', ')+'</p>'+(g.owner===state.me?'<div class="grid">'+form('invite',field('Invite by email','email','email'),'Send invitation')+form('rename',nameField('New group name'),'Rename group')+'</div>':'')+'</section>':'');
+}
+function booking(){
+  const g=current();
+  if(!g)return '<section><p>Create or join a group to book an event.</p>'+button('Open groups','page','Groups')+'</section>';
+  return '<section>'+picker()+form('book',nameField('Event name')+times()+'<fieldset><legend>Invite members</legend>'+
+    (g.members.filter(m=>m!==state.me).map(m=>'<label class="check"><input type="checkbox" name="members" value="'+esc(m)+'">'+esc(m)+'</label>').join('')||'<p>Invite someone to this group first.</p>')+'</fieldset><button type="submit" class="alt" value="check">Check availability</button>','Book and email guests')+'</section>';
+}
+async function run(task){
+  if(working)return;working=true;notice.textContent='Working…';view.inert=true;out.disabled=true;
+  try{notice.textContent=(await task())||'';}
+  catch(e){const message=String(e.message||e).replace(/^(ScriptError: )?(Error: )?/,'');if(message.includes('Please sign in'))signOut();notice.textContent=message;}
+  finally{working=false;view.inert=false;out.disabled=false;}
+}
+view.addEventListener('change',e=>{if(e.target.id==='group'){selected=e.target.value;notice.textContent='';render();}else notice.textContent='';});
+view.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target, data=new FormData(f), input=Object.fromEntries(data);
+  const action=e.submitter?.value==='check'?'check':f.dataset.action;
+  if(action==='book'||action==='check')input.members=data.getAll('members');
+  if(state && current())input.group=current().id;
+  run(async()=>{
+    if(action==='verify')input.email=address;
+    const result=await rpc(action,input);
+    if(action==='register'){address=input.email;mode='verify';render();return 'If registration is available, check your email.';}
+    if(action==='check')return result.message;
+    if(result.token){token=result.token;sessionStorage.setItem('commonHours',token);}
+    if(action==='book')page='Schedule';
+    await reloadState();return result.message||({invite:'Invitation emailed.',block:'Busy block saved.',join:'Group joined.',create:'Group created.',rename:'Group renamed.'}[action]||'');
+  });
+});
+view.addEventListener('click',e=>{
+  const b=e.target.closest('[data-do]');if(!b)return;
+  const action=b.dataset.do,id=b.dataset.id;notice.textContent='';
+  if(action==='page'){page=id;render();return;}
+  if(action.endsWith('Mode')){mode=action==='loginMode'?'login':'register';render();return;}
+  run(async()=>{const response=['Going','Declined'].includes(action)?await rpc('rsvp',{id,answer:action}):await rpc(action,{id});await reloadState();return response.message||'Schedule updated.';});
+});
+out.onclick=()=>run(async()=>{await rpc('logout');signOut();return 'Signed out.';});
+if(token)run(reloadState);else render();
+</script></body></html>
