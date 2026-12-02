@@ -185,6 +185,19 @@ dialog{width:min(92vw,440px);max-height:82vh;padding:22px;border-radius:20px;bor
 dialog[open]{animation:pop .28s var(--ease)}
 dialog::backdrop{background:rgba(2,6,23,.62);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 dialog h2{font-size:21px}
+.avail h3{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-size:12.5px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:#cbd5e1}
+.avail h3 i{width:10px;height:10px;border-radius:50%;flex:none}
+.avail.yes h3 i{background:var(--teal);box-shadow:0 0 10px var(--teal)}
+.avail.no h3 i{background:var(--coral);box-shadow:0 0 10px var(--coral)}
+.avail.no .count{color:var(--coral-text);background:var(--coral-soft)}
+.avail.no .member{opacity:.78}
+.avail .sub{margin:0}
+
+/* Blocks every click and key while a server call runs */
+#busy{position:fixed;inset:0;z-index:1000;display:grid;place-content:center;justify-items:center;gap:14px;background:rgba(2,6,23,.5);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);pointer-events:all;cursor:progress;color:#cbd5e1;font-weight:600;opacity:0;visibility:hidden;transition:opacity .18s,visibility 0s linear .18s}
+#busy.on{opacity:1;visibility:visible;transition:opacity .18s}
+.spinner{width:48px;height:48px;border-radius:50%;border:4px solid rgba(148,163,184,.22);border-top-color:var(--coral);border-right-color:var(--teal);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 
 /* Motion */
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
@@ -196,7 +209,7 @@ dialog h2{font-size:21px}
 .enter>*:nth-child(2),.enter .events>*:nth-child(2),.enter .grid>*:nth-child(2){animation-delay:.06s}
 .enter>*:nth-child(3),.enter .events>*:nth-child(3){animation-delay:.12s}
 .enter>*:nth-child(n+4),.enter .events>*:nth-child(n+4){animation-delay:.18s}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}#busy .spinner{animation:spin 1.6s linear infinite!important}}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
 <linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b3a52"/><stop offset="1" stop-color="#0f172a"/></linearGradient>
@@ -229,6 +242,7 @@ dialog h2{font-size:21px}
 <footer>Scheduling time zone · Manila, Philippines (UTC+8)</footer>
 </div>
 <div id="notice" role="status" aria-live="polite"></div>
+<div id="busy" aria-hidden="true"><div class="spinner"></div><span>Working…</span></div>
 <dialog id="confirm" aria-labelledby="confirmTitle"></dialog>
 <script>
 'use strict';
@@ -281,12 +295,26 @@ const form=(action,fields,label)=>'<form data-action="'+action+'">'+fields+'<but
 const button=(label,action,id='',cls='ghost')=>'<button type="button" class="'+cls+'" data-do="'+action+'" data-id="'+esc(id)+'">'+label+'</button>';
 const iconButton=(name,action,id,label)=>'<button type="button" class="ghost icon-btn" data-do="'+action+'" data-id="'+esc(id)+'" aria-label="'+label+'">'+icon(name)+'</button>';
 const card=(inner,cls='')=>'<section class="card '+cls+'">'+inner+'</section>';
-const times=(day='')=>'<div class="row">'+field('Date','day','date',day?'value="'+esc(day)+'"':'')+field('From','start','time')+field('Until','end','time')+'</div>';
-const when=r=>esc(r.day)+' · '+esc(r.start)+'–'+(r.endDay&&r.endDay!==r.day?esc(r.endDay)+' ':'')+esc(r.end)+' Manila time';
+// The All day checkbox disables the time inputs so they are neither required nor submitted.
+const times=(day='')=>field('Date','day','date',day?'value="'+esc(day)+'"':'')+
+  '<label class="check"><input type="checkbox" name="allDay">All day</label>'+
+  '<div class="row timefields">'+field('From','start','time')+field('Until','end','time')+'</div>';
+const when=r=>r.allDay?esc(r.day)+' · All day, Manila time':esc(r.day)+' · '+esc(r.start)+'–'+(r.endDay&&r.endDay!==r.day?esc(r.endDay)+' ':'')+esc(r.end)+' Manila time';
 const emptyCard=(name,title,text,label,target)=>card('<div class="empty">'+icon(name)+'<h2>'+title+'</h2><p class="sub">'+text+'</p>'+button(label,'page',target,'')+'</div>');
 
+// Every server call shows the blocking overlay and makes the page inert until all calls finish.
+let pending=0;
+function setBusy(delta){
+  pending+=delta;
+  const on=pending>0, busy=$('#busy');
+  busy.classList.toggle('on',on);busy.setAttribute('aria-hidden',String(!on));
+  busy.setAttribute('role',on?'status':'presentation');
+  shell.inert=on;shell.setAttribute('aria-busy',String(on));
+}
 function rpc(action,data={}){
-  return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).request(action,token,data));
+  setBusy(1);
+  return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).request(action,token,data))
+    .finally(()=>setBusy(-1));
 }
 function say(message,tone='ok'){
   clearTimeout(noticeTimer);
@@ -294,11 +322,45 @@ function say(message,tone='ok'){
   if(message&&tone==='ok')noticeTimer=setTimeout(()=>{notice.textContent='';},5000);
 }
 async function run(task){
-  if(working)return;working=true;say('Working…','busy');view.inert=nav.inert=true;out.disabled=true;
+  if(working)return;working=true;say('');view.inert=nav.inert=true;out.disabled=true;
   try{say((await task())||'');}
   catch(e){const message=String(e.message||e).replace(/^(ScriptError: )?(Error: )?/,'');if(message.includes('Please sign in'))signOut();say(message,'error');}
-  finally{working=false;view.inert=nav.inert=false;out.disabled=false;}
+  finally{
+    working=false;view.inert=nav.inert=false;out.disabled=false;
+    if(queuedView){const s=queuedView;queuedView=null;onHistory(s);}
+  }
 }
+
+/* Back-button navigation. Each page and open dialog is a history entry, so the device back
+   button closes dialogs and returns to earlier pages before it leaves the app. Inside Apps Script
+   the page runs in a sandboxed frame, so google.script.history (Apps Script's wrapper around
+   pushState and popstate) is used there; plain History API elsewhere. */
+const gsHistory=window.google?.script?.history;
+let modalOpen=false, queuedView=null;
+function pushView(s){try{gsHistory?gsHistory.push(s):history.pushState(s,'');}catch(_){}}
+function replaceView(s){try{gsHistory?gsHistory.replace(s):history.replaceState(s,'');}catch(_){}}
+function goBack(){try{history.back();}catch(_){}}
+function showPage(){if(page==='Calendar')run(loadCalendar);else render();window.scrollTo({top:0});}
+function go(p){if(p===page)return;page=p;bookDay='';pushView({page:p});showPage();}
+function openModal(dialog,kind){dialog.showModal();modalOpen=true;pushView({page,modal:kind});}
+function onHistory(s){
+  s=s||{};
+  if(modalOpen){modalOpen=false;pendingConfirm=null;document.querySelectorAll('dialog[open]').forEach(d=>d.close());}
+  if(working){queuedView=s;return;}
+  if(!state){
+    const m=s.auth==='register'||(s.auth==='verify'&&address)?s.auth:'login';
+    if(m!==mode){mode=m;render();}
+    return;
+  }
+  const p=PAGES[s.page]?s.page:'Calendar';
+  if(p!==page){page=p;bookDay='';showPage();}
+}
+if(gsHistory)gsHistory.setChangeHandler(e=>onHistory(e.state));
+else addEventListener('popstate',e=>onHistory(e.state));
+// Closing a dialog from the page (buttons, Escape, Android back gesture) also drops its history entry.
+function closeModal(dialog){const owned=modalOpen;modalOpen=false;if(dialog.open)dialog.close();if(owned)goBack();}
+document.addEventListener('cancel',e=>{if(e.target.tagName==='DIALOG'){e.preventDefault();closeModal(e.target);}},true);
+document.addEventListener('close',e=>{if(e.target.tagName==='DIALOG'&&modalOpen){modalOpen=false;goBack();}},true);
 async function loadCalendar(){
   calendarData=null;render();
   if(!current())return;
@@ -306,7 +368,7 @@ async function loadCalendar(){
   month=calendarData.month;calendarFresh=true;render();calendarFresh=false;
 }
 async function reloadState(){state=await rpc('state');if(page==='Calendar')await loadCalendar();else render();}
-function signOut(){rememberToken('');state=null;mode='login';selected='';page='Calendar';month='';calendarData=null;bookDay='';render();}
+function signOut(){rememberToken('');replaceView({auth:'login'});state=null;mode='login';selected='';page='Calendar';month='';calendarData=null;bookDay='';render();}
 function personName(email){return state.profiles[email]?.name||email;}
 function avatar(email,cls=''){
   const p=state.profiles[email]||{}, name=p.name||email;
@@ -450,7 +512,7 @@ async function photoThumbnail(file){
 function ask(title,text,label,task){
   pendingConfirm=task;
   confirmBox.innerHTML='<h2 id="confirmTitle">'+title+'</h2><p class="sub">'+text+'</p><div class="actions">'+button(label,'confirmYes','','danger')+button('Cancel','closeDialog')+'</div>';
-  confirmBox.showModal();
+  openModal(confirmBox,'confirm');
 }
 const groupTask=(action,extra={})=>async()=>{const r=await rpc(action,{group:current().id,...extra});await reloadState();return r.message||'';};
 async function copyInvite(code){
@@ -466,12 +528,14 @@ function doSignOut(){run(async()=>{await rpc('logout');signOut();return 'Signed 
 
 view.addEventListener('change',e=>{
   if(e.target.name==='activeDay'){const fields=e.target.closest('.workday').querySelector('fieldset');fields.hidden=fields.disabled=!e.target.checked;}
+  if(e.target.name==='allDay'){const t=e.target.closest('form').querySelector('.timefields');t.hidden=e.target.checked;t.querySelectorAll('input').forEach(i=>{i.disabled=e.target.checked;});}
   if(e.target.id==='group'){selected=e.target.value;if(page==='Calendar')run(loadCalendar);else render();}
 });
 view.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target, data=new FormData(f), input=Object.fromEntries(data);
   const action=e.submitter?.value==='check'?'check':f.dataset.action;
   if(action==='login'||action==='verify')input.remember=data.has('remember');
+  if(['block','book','check'].includes(action))input.allDay=data.has('allDay');
   if(action==='saveWorkSchedule')input.shifts=readWorkSchedule(f);
   if(action==='book'||action==='check')input.members=data.getAll('members');
   if(state&&current())input.group=current().id;
@@ -483,11 +547,11 @@ view.addEventListener('submit',e=>{
     }
     if(action==='verify')input.email=address;
     const result=await rpc(action,input);
-    if(action==='register'){address=input.email;mode='verify';render();return 'If registration is available, check your email.';}
+    if(action==='register'){address=input.email;mode='verify';pushView({auth:'verify'});render();return 'If registration is available, check your email.';}
     if(action==='check')return result.message;
-    if(result.token)rememberToken(result.token,result.remember);
+    if(result.token){rememberToken(result.token,result.remember);replaceView({page:'Calendar'});}
     if(result.group)selected=result.group;
-    if(action==='book'){page='Schedule';bookDay='';}
+    if(action==='book'){page='Schedule';bookDay='';replaceView({page});}
     await reloadState();
     return result.message||({invite:'Invitation emailed.',block:'Busy block saved.',rename:'Group renamed.'}[action]||'');
   });
@@ -499,19 +563,23 @@ document.addEventListener('click',e=>{
   if(action==='addBreak'){const breaks=b.closest('fieldset').querySelector('.breaks');breaks.insertAdjacentHTML('beforeend',breakRow());breaks.lastElementChild.querySelector('input').focus();return;}
   if(action==='removeBreak'){b.closest('.break-row').remove();return;}
   if(action==='day'){
-    const dialog=$('#dayDetail'), emails=calendarData.days[id], g=current();
-    dialog.innerHTML='<h2 id="dayTitle">'+dateLabel(id,{weekday:'long',month:'long',day:'numeric'})+'</h2><p class="sub">'+emails.length+' of '+g.members.length+' members have at least 30 free minutes.</p>'+
-      (emails.length?'<ul class="roster">'+emails.map(m=>'<li class="member">'+avatar(m,'sm')+'<span class="who-text"><b>'+memberLabel(m,g)+'</b></span></li>').join('')+'</ul>':'')+
+    const dialog=$('#dayDetail'), g=current(), free=new Set(calendarData.days[id]);
+    const section=(title,cls,emails,empty)=>'<section class="avail '+cls+'"><h3><i></i>'+title+'<span class="count">'+emails.length+'</span></h3>'+
+      (emails.length?'<ul class="roster">'+emails.map(m=>'<li class="member">'+avatar(m,'sm')+'<span class="who-text"><b>'+memberLabel(m,g)+'</b></span></li>').join('')+'</ul>':'<p class="sub">'+empty+'</p>')+'</section>';
+    dialog.innerHTML='<h2 id="dayTitle">'+dateLabel(id,{weekday:'long',month:'long',day:'numeric'})+'</h2><p class="sub">Available means at least 30 free minutes that day, Manila time.</p>'+
+      section('Available','yes',g.members.filter(m=>free.has(m)),'Nobody has 30 free minutes.')+
+      section('Not available','no',g.members.filter(m=>!free.has(m)),'Everyone is available.')+
       '<div class="actions">'+button('Book on this day','bookDay',id,'')+button('Close','closeDialog')+'</div>';
-    dialog.showModal();return;
+    openModal(dialog,'day');return;
   }
-  if(action==='closeDialog'){pendingConfirm=null;b.closest('dialog').close();return;}
-  if(action==='confirmYes'){const task=pendingConfirm;pendingConfirm=null;confirmBox.close();if(task)run(task);return;}
-  if(action==='bookDay'){bookDay=id;page='Book';render();return;}
+  if(action==='closeDialog'){pendingConfirm=null;closeModal(b.closest('dialog'));return;}
+  if(action==='confirmYes'){const task=pendingConfirm;pendingConfirm=null;closeModal(confirmBox);if(task)run(task);return;}
+  // Swap the day dialog's history entry for the Book page, so Back returns to the calendar.
+  if(action==='bookDay'){modalOpen=false;b.closest('dialog').close();bookDay=id;page='Book';replaceView({page});render();window.scrollTo({top:0});return;}
   if(action==='month'){const date=new Date(month+'-01T00:00:00Z');date.setUTCMonth(date.getUTCMonth()+Number(id));month=date.toISOString().slice(0,7);run(loadCalendar);return;}
   if(action==='refreshMonth'){run(loadCalendar);return;}
-  if(action==='page'){page=id;bookDay='';if(page==='Calendar')run(loadCalendar);else render();window.scrollTo({top:0});return;}
-  if(action.endsWith('Mode')){mode=action==='loginMode'?'login':'register';render();return;}
+  if(action==='page'){go(id);return;}
+  if(action.endsWith('Mode')){mode=action==='loginMode'?'login':'register';pushView({auth:mode});render();return;}
   if(action==='copyCode'){copyInvite(id);return;}
   if(action==='joinCode'){run(groupTask('joinCode'));return;}
   if(action==='regenCode'){ask('Replace the invite code?','The current code stops working right away. People who already joined stay in the group.','Replace code',groupTask('joinCode'));return;}
@@ -522,5 +590,6 @@ document.addEventListener('click',e=>{
 });
 notice.addEventListener('click',()=>{if(notice.dataset.tone!=='busy')say('');});
 out.onclick=doSignOut;
+replaceView(token?{page:'Calendar'}:{auth:'login'});
 if(token){booting=true;render();run(reloadState).finally(()=>{booting=false;if(!state)render();});}else render();
 </script></body></html>

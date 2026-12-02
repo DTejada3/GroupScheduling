@@ -189,8 +189,12 @@ function groupView_(group, me) {
   return group.owner === me ? {...rest, joinCode:joinCode || ''} : rest;
 }
 
+// All-day slots cover 00:00 to 23:59 Manila time, the widest range the time inputs allow.
 function interval_(input) {
-  const {day, start, end} = input;
+  const allDay = input.allDay === true;
+  const day = input.day;
+  const start = allDay ? '00:00' : input.start;
+  const end = allDay ? '23:59' : input.end;
   const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
   require_(/^\d{4}-\d{2}-\d{2}$/.test(day) && time.test(start) && time.test(end) && start < end,
     'Choose a date and an end time after the start on the same day.');
@@ -199,7 +203,7 @@ function interval_(input) {
     const instant = Utilities.parseDate(local, ZONE, 'yyyy-MM-dd HH:mm');
     require_(Utilities.formatDate(instant, ZONE, 'yyyy-MM-dd HH:mm') === local, 'Choose an existing date and local time.');
   }
-  return {day, start, end, zone:ZONE};
+  return allDay ? {day, start, end, zone:ZONE, allDay:true} : {day, start, end, zone:ZONE};
 }
 
 function sameZoneOverlap_(block, slot) {
@@ -400,8 +404,8 @@ function sendEvent_(db, event) {
   for (const email of event.pending.slice()) {
     try {
       MailApp.sendEmail(email, 'RSVP requested · ' + event.title,
-        event.owner + ' invited you to ' + event.title + '.\n' + local.day + ', ' + local.start + '–' +
-        (local.endDay && local.endDay !== local.day ? local.endDay + ' ' : '') + local.end +
+        event.owner + ' invited you to ' + event.title + '.\n' + local.day + ', ' +
+        (event.allDay ? 'all day' : local.start + '–' + (local.endDay && local.endDay !== local.day ? local.endDay + ' ' : '') + local.end) +
         ' (Manila, UTC+8).\n\nSign in and respond under Your schedule:\n' + APP_URL);
     } catch (e) { continue; }
     event.pending = event.pending.filter(address => address !== email);
@@ -513,7 +517,9 @@ function request(action, token, input) {
       require_(group && Array.isArray(input.members) && input.members.every(m => group.members.includes(m)), 'Select members of your group.');
       const members = [...new Set([me, ...input.members])];
       require_(members.length >= 2, 'Select at least one other member.');
-      require_(Utilities.parseDate(slot.day+' '+slot.start, ZONE,'yyyy-MM-dd HH:mm').getTime() > Date.now(), 'Choose a future time.');
+      // An all-day event can still be booked for the rest of today.
+      require_(slot.allDay ? slot.day >= Utilities.formatDate(new Date(), ZONE, 'yyyy-MM-dd')
+        : Utilities.parseDate(slot.day+' '+slot.start, ZONE,'yyyy-MM-dd HH:mm').getTime() > Date.now(), 'Choose a future time.');
       const busy = conflicts_(db.rows, members, slot, '');
       require_(!busy.length, 'Unavailable at this time: ' + busy.join(', '));
       if (action === 'check') return {message:'Everyone selected is available.'};
