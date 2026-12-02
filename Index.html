@@ -13,7 +13,12 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background-im
 .ic{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
 /* Shell */
-#shell{position:relative;min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto}
+/* The app scrolls inside #scroll rather than the document. Embedded pages (iOS Safari stretches
+   iframes to fit their content) would otherwise carry a position:fixed nav off screen. */
+html,body{height:100%}
+body{overflow:hidden}
+#scroll{position:fixed;inset:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+#shell{--nav-h:68px;position:relative;min-height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto}
 .topbar{position:sticky;top:0;z-index:20;grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:10px clamp(14px,4vw,32px);padding-top:max(10px,env(safe-area-inset-top));background:rgba(15,23,42,.72);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;margin-right:auto;font-weight:750;font-size:18px;letter-spacing:-.02em}
 .brand .logo{width:36px;height:36px;border-radius:10px;box-shadow:0 8px 20px -6px rgba(0,0,0,.6)}
@@ -22,16 +27,16 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background-im
 @media (max-width:560px){#who span:last-child{display:none}.brand{font-size:16px}.brand .logo{width:32px;height:32px}}
 main{width:100%;max-width:1180px;margin:0 auto;padding:22px clamp(14px,4vw,40px) 40px;min-width:0}
 footer{grid-column:1/-1;padding:14px 16px calc(14px + env(safe-area-inset-bottom));text-align:center;font-size:13px;color:var(--muted)}
-#nav{position:fixed;z-index:25;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:rgba(15,23,42,.82);-webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);border-top:1px solid var(--line)}
+#nav{position:fixed;z-index:50;left:0;bottom:0;width:100%;box-sizing:border-box;min-height:var(--nav-h);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:rgba(15,23,42,.82);-webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);border-top:1px solid var(--line)}
 #nav button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:54px;padding:6px 2px;border-radius:12px;background:transparent;border:0;color:var(--muted);font-size:10.5px;font-weight:600;box-shadow:none}
 #nav button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 #nav button[aria-current=page]{color:var(--coral-text);background:var(--coral-soft)}
 #nav button:hover{color:var(--text);transform:none}
-#shell.signed footer{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+/* Bottom padding equal to the nav height keeps the last content clear of the fixed bar. */
+#shell.signed{padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom))}
 @media (min-width:900px){
-  #shell.signed{grid-template-columns:232px minmax(0,1fr)}
-  #shell.signed footer{padding-bottom:16px}
-  #nav{position:sticky;top:74px;align-self:start;grid-row:2/4;display:flex;flex-direction:column;gap:4px;padding:22px 14px;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+  #shell.signed{grid-template-columns:232px minmax(0,1fr);padding-bottom:0}
+  #nav{position:sticky;top:74px;width:auto;min-height:0;align-self:start;grid-row:2/4;display:flex;flex-direction:column;gap:4px;padding:22px 14px;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
   #nav button{flex-direction:row;justify-content:flex-start;gap:12px;min-height:46px;padding:10px 14px;font-size:14.5px;position:relative}
   #nav button[aria-current=page]::before{content:"";position:absolute;left:-14px;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--coral)}
 }
@@ -89,6 +94,22 @@ legend{padding:0 6px;font-size:13px;font-weight:650;color:var(--muted)}
 #notice{position:fixed;z-index:60;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:min(92vw,520px);padding:12px 18px;border-radius:14px;border:1px solid var(--line-strong);border-left:4px solid var(--teal);background:var(--glass-strong);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 20px 44px -16px rgba(0,0,0,.8);font-weight:550;overflow-wrap:anywhere;cursor:pointer;animation:toast .35s var(--ease)}
 #notice:empty{display:none}
 #notice[data-tone=error]{border-left-color:var(--coral)}
+#notice[data-tone=warn]{border-left-color:#fbbf24}
+textarea{width:100%;min-width:0;min-height:96px;resize:vertical;font:inherit;font-size:16px;line-height:1.5;color:var(--text);background:rgba(15,23,42,.72);border:1px solid var(--line-strong);border-radius:12px;padding:10px 12px}
+textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 4px rgba(45,212,191,.18)}
+.opt{font-weight:500;color:var(--muted)}
+.who-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}
+.notes{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;color:#cbd5e1;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,.45);border:1px solid var(--line)}
+.tag{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.04em;vertical-align:1px}
+.tag.warn{background:rgba(251,191,36,.16);color:#fcd34d}
+.heads{font-size:13px;color:#fcd34d;margin:0 0 10px}
+.meta{font-size:12.5px;color:var(--muted);margin:-6px 0 12px}
+.evdot{width:8px;height:8px;border-radius:50%;background:var(--coral);box-shadow:0 0 8px var(--coral);flex:none}
+.num .right{display:flex;align-items:center;gap:4px}
+.mine{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.mine li{padding:10px 12px;border-radius:12px;border:1px solid var(--line);border-left:3px solid var(--accent,var(--coral));background:rgba(15,23,42,.45)}
+.mine .notes{margin:6px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.avail.events h3 i{background:#fbbf24;box-shadow:0 0 10px #fbbf24}
 #notice[data-tone=busy]{border-left-color:var(--muted);cursor:default}
 
 /* People */
@@ -235,12 +256,12 @@ dialog h2{font-size:21px}
 <rect x="14" y="72" width="18" height="14" rx="4" fill="#fde7dc"/><rect x="41" y="72" width="18" height="14" rx="4" fill="#2dd4bf"/><rect x="68" y="72" width="18" height="14" rx="4" fill="#ff8a5c"/>
 </g>
 </symbol></defs></svg>
-<div id="shell">
+<div id="scroll"><div id="shell">
 <header class="topbar"><span class="brand"><svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><use href="#logo"/></svg>Common Hours</span><span id="who"></span><button id="out" class="ghost small" hidden>Sign out</button></header>
 <nav id="nav" aria-label="Workspace" hidden></nav>
 <main><div id="view"></div></main>
 <footer>Scheduling time zone · Manila, Philippines (UTC+8)</footer>
-</div>
+</div></div>
 <div id="notice" role="status" aria-live="polite"></div>
 <div id="busy" aria-hidden="true"><div class="spinner"></div><span>Working…</span></div>
 <dialog id="confirm" aria-labelledby="confirmTitle"></dialog>
@@ -248,7 +269,7 @@ dialog h2{font-size:21px}
 'use strict';
 const APP_URL='https://dtejada3.github.io/GroupScheduling/', TOKEN_KEY='commonHours';
 const $=s=>document.querySelector(s);
-const view=$('#view'), notice=$('#notice'), out=$('#out'), nav=$('#nav'), who=$('#who'), shell=$('#shell'), confirmBox=$('#confirm');
+const view=$('#view'), notice=$('#notice'), out=$('#out'), nav=$('#nav'), who=$('#who'), shell=$('#shell'), confirmBox=$('#confirm'), scroller=$('#scroll');
 // Embedded pages may have storage disabled. Fall back to memory for this visit.
 const stores={};
 try{stores.local=window.localStorage;}catch(_){}
@@ -286,7 +307,7 @@ const weekdays=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Sat
 function hash(s){let h=7;for(const c of String(s))h=(h*31+c.codePointAt(0))>>>0;return h;}
 
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const field=(label,name,type='text',attrs='')=>'<label>'+label+'<input required type="'+type+'" name="'+name+'" '+attrs+'></label>';
+const field=(label,name,type='text',attrs='',cls='')=>'<label'+(cls?' class="'+cls+'"':'')+'>'+label+'<input required type="'+type+'" name="'+name+'" '+attrs+'></label>';
 const nameField=(label,attrs='')=>field(label,'title','text','maxlength="100" '+attrs);
 const emailField=()=>field('Email address','email','email','autocomplete="email" value="'+esc(address)+'"');
 const pinField=()=>field(mode==='verify'?'Choose a six-digit PIN':'Six-digit PIN','pin','password','pattern="[0-9]{6}" minlength="6" maxlength="6" inputmode="numeric" autocomplete="'+(mode==='verify'?'new-password':'current-password')+'"');
@@ -295,11 +316,23 @@ const form=(action,fields,label)=>'<form data-action="'+action+'">'+fields+'<but
 const button=(label,action,id='',cls='ghost')=>'<button type="button" class="'+cls+'" data-do="'+action+'" data-id="'+esc(id)+'">'+label+'</button>';
 const iconButton=(name,action,id,label)=>'<button type="button" class="ghost icon-btn" data-do="'+action+'" data-id="'+esc(id)+'" aria-label="'+label+'">'+icon(name)+'</button>';
 const card=(inner,cls='')=>'<section class="card '+cls+'">'+inner+'</section>';
-// The All day checkbox disables the time inputs so they are neither required nor submitted.
-const times=(day='')=>field('Date','day','date',day?'value="'+esc(day)+'"':'')+
-  '<label class="check"><input type="checkbox" name="allDay">All day</label>'+
-  '<div class="row timefields">'+field('From','start','time')+field('Until','end','time')+'</div>';
-const when=r=>r.allDay?esc(r.day)+' · All day, Manila time':esc(r.day)+' · '+esc(r.start)+'–'+(r.endDay&&r.endDay!==r.day?esc(r.endDay)+' ':'')+esc(r.end)+' Manila time';
+// Start and end dates with times. The All day checkbox disables the time inputs so they are
+// neither required nor submitted; the end date cannot be set before the start date.
+const times=(day='')=>{
+  const value=day?'value="'+esc(day)+'"':'';
+  return '<div class="row">'+field('Start date','day','date',value)+field('Start time','start','time','','timefield')+'</div>'+
+    '<div class="row">'+field('End date','endDay','date',value+(day?' min="'+esc(day)+'"':''))+field('End time','end','time','','timefield')+'</div>'+
+    '<label class="check"><input type="checkbox" name="allDay">All day</label>';
+};
+// Plain text for notifications; when() escapes it for HTML.
+function whenText(r){
+  const end=r.endDay||r.day, multi=end!==r.day;
+  if(r.allDay)return r.day+(multi?' – '+end:'')+' · All day, Manila time';
+  return multi?r.day+' '+r.start+' – '+end+' '+r.end+' Manila time':r.day+' · '+r.start+'–'+r.end+' Manila time';
+}
+const when=r=>esc(whenText(r));
+const addDay=(d,n=1)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
+const REMINDERS=[[0,'No reminder'],[1,'1 day before'],[2,'2 days before'],[3,'3 days before'],[7,'1 week before'],[14,'2 weeks before']];
 const emptyCard=(name,title,text,label,target)=>card('<div class="empty">'+icon(name)+'<h2>'+title+'</h2><p class="sub">'+text+'</p>'+button(label,'page',target,'')+'</div>');
 
 // Every server call shows the blocking overlay and makes the page inert until all calls finish.
@@ -321,13 +354,16 @@ function say(message,tone='ok'){
   notice.textContent=message||'';notice.dataset.tone=tone;
   if(message&&tone==='ok')noticeTimer=setTimeout(()=>{notice.textContent='';},5000);
 }
+// A task returns a message string, or {message, tone} for warnings.
 async function run(task){
   if(working)return;working=true;say('');view.inert=nav.inert=true;out.disabled=true;
-  try{say((await task())||'');}
+  const startPage=page;
+  try{const r=await task();if(r&&typeof r==='object')say(r.message,r.tone);else say(r||'');}
   catch(e){const message=String(e.message||e).replace(/^(ScriptError: )?(Error: )?/,'');if(message.includes('Please sign in'))signOut();say(message,'error');}
   finally{
     working=false;view.inert=nav.inert=false;out.disabled=false;
-    if(queuedView){const s=queuedView;queuedView=null;onHistory(s);}
+    // A Back press during the task applies afterwards, unless the task itself moved to another page.
+    if(queuedView){const s=queuedView;queuedView=null;if(page===startPage)onHistory(s);}
   }
 }
 
@@ -340,7 +376,7 @@ let modalOpen=false, queuedView=null;
 function pushView(s){try{gsHistory?gsHistory.push(s):history.pushState(s,'');}catch(_){}}
 function replaceView(s){try{gsHistory?gsHistory.replace(s):history.replaceState(s,'');}catch(_){}}
 function goBack(){try{history.back();}catch(_){}}
-function showPage(){if(page==='Calendar')run(loadCalendar);else render();window.scrollTo({top:0});}
+function showPage(){if(page==='Calendar')run(loadCalendar);else render();scroller.scrollTo({top:0});}
 function go(p){if(p===page)return;page=p;bookDay='';pushView({page:p});showPage();}
 function openModal(dialog,kind){dialog.showModal();modalOpen=true;pushView({page,modal:kind});}
 function onHistory(s){
@@ -367,8 +403,8 @@ async function loadCalendar(){
   calendarData=await rpc('calendar',{group:current().id,month});
   month=calendarData.month;calendarFresh=true;render();calendarFresh=false;
 }
-async function reloadState(){state=await rpc('state');if(page==='Calendar')await loadCalendar();else render();}
-function signOut(){rememberToken('');replaceView({auth:'login'});state=null;mode='login';selected='';page='Calendar';month='';calendarData=null;bookDay='';render();}
+async function reloadState(){state=await rpc('state');syncShell();if(page==='Calendar')await loadCalendar();else render();}
+function signOut(){if(state)toShell({type:'ch:signout'});rememberToken('');replaceView({auth:'login'});state=null;mode='login';selected='';page='Calendar';month='';calendarData=null;bookDay='';render();}
 function personName(email){return state.profiles[email]?.name||email;}
 function avatar(email,cls=''){
   const p=state.profiles[email]||{}, name=p.name||email;
@@ -417,24 +453,34 @@ function calendar(){
   if(!c||c.group!==g.id)return html+card('<div class="skeleton" aria-hidden="true">'+'<span></span>'.repeat(35)+'</div><div class="actions">'+button('Reload calendar','refreshMonth')+'</div>');
   const first=c.month+'-01', offset=new Date(first).getUTCDay(), total=g.members.length;
   const cells=Object.entries(c.days).sort().map(([day,emails],i)=>{
-    const past=day<c.today, shown=emails.slice(0,4), more=emails.length-shown.length;
-    return '<button type="button" class="datebox" style="--fill:'+(past||!total?0:(emails.length/total).toFixed(2))+';--i:'+i+'" data-do="day" data-id="'+day+'" aria-label="'+dateLabel(day,{month:'long',day:'numeric'})+', '+emails.length+' of '+total+' available"'+
-      (day===c.today?' aria-current="date"':'')+(past?' disabled':'')+'><span class="num"><b>'+Number(day.slice(-2))+'</b>'+(!past&&emails.length?'<span class="count">'+emails.length+'</span>':'')+'</span><span class="stack">'+
+    const past=day<c.today, shown=emails.slice(0,4), more=emails.length-shown.length, mine=eventsOn(day).length;
+    return '<button type="button" class="datebox" style="--fill:'+(past||!total?0:(emails.length/total).toFixed(2))+';--i:'+i+'" data-do="day" data-id="'+day+'" aria-label="'+dateLabel(day,{month:'long',day:'numeric'})+', '+emails.length+' of '+total+' available'+(mine?', '+mine+' of your events':'')+'"'+
+      (day===c.today?' aria-current="date"':'')+(past?' disabled':'')+'><span class="num"><b>'+Number(day.slice(-2))+'</b><span class="right">'+(mine?'<i class="evdot" aria-hidden="true"></i>':'')+(!past&&emails.length?'<span class="count">'+emails.length+'</span>':'')+'</span></span><span class="stack">'+
       shown.map(m=>avatar(m,'xs')).join('')+(more>0?'<span class="more">+'+more+'</span>':'')+'</span></button>';
   }).join('');
   return html+card('<div class="monthbar"><h2>'+dateLabel(first,{month:'long',year:'numeric'})+'</h2>'+iconButton('prev','month','-1','Previous month')+iconButton('next','month','1','Next month')+'</div>'+
-    '<p class="legend"><i></i>Faces show members with at least 30 free minutes, Manila time. Select a day to see names or book.</p>'+
+    '<p class="legend"><i></i>Faces show members with at least 30 free minutes, Manila time. A coral dot marks your events. Select a day for details or to book.</p>'+
     '<div class="monthgrid'+(calendarFresh?' fresh':'')+'">'+weekdays.map(d=>'<span class="weekday">'+d.slice(0,3)+'</span>').join('')+'<span aria-hidden="true"></span>'.repeat(offset)+cells+'</div>')+
     '<dialog id="dayDetail" aria-labelledby="dayTitle"></dialog>';
 }
+// Your events (not declined) that touch a given day.
+function eventsOn(day){
+  return state.events.filter(e=>e.responses[state.me]!=='Declined'&&e.day<=day&&day<=(e.endDay||e.day))
+    .sort((a,b)=>(a.startMs||0)-(b.startMs||0));
+}
+const reminderLabel=n=>(REMINDERS.find(([d])=>d===Number(n))||[0,''])[1];
 function schedule(){
-  const events=[...state.events].sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start));
+  const events=[...state.events].sort((a,b)=>(a.startMs||0)-(b.startMs||0)||(a.day+a.start).localeCompare(b.day+b.start));
   if(!events.length)return emptyCard('Schedule','Nothing booked yet','Your group bookings and RSVP invitations will appear here.','Book an event','Book');
   return '<div class="events">'+events.map(e=>{
     const owner=e.owner===state.me, group=state.groups.find(g=>g.id===e.group), mine=e.responses[state.me], people=Object.entries(e.responses);
-    const status=owner?'Organizer':mine;
+    const status=owner?'Organizer':mine, conflicts=e.conflicts||[];
+    const extra=(e.reminderDays?'Reminder '+reminderLabel(e.reminderDays).toLowerCase():'');
     return '<article class="event" style="--accent:'+ACCENTS[hash(e.id)%ACCENTS.length]+'"><div class="event-top"><span class="status '+esc(status.toLowerCase())+'">'+esc(status)+'</span><span class="group-name">'+esc(group?group.title:'Former group')+'</span></div>'+
-      '<h3>'+esc(e.title)+'</h3><p class="time">'+when(e)+'</p><div class="people"><span class="stack">'+people.slice(0,5).map(([m])=>avatar(m,'sm')).join('')+'</span><span class="sub">'+people.map(([m,r])=>memberLabel(m,group)+' ('+esc(r)+')').join(', ')+'</span></div>'+
+      '<h3>'+esc(e.title)+'</h3><p class="time">'+when(e)+'</p>'+(extra?'<p class="meta">'+esc(extra)+'</p>':'')+
+      (e.description?'<p class="notes">'+esc(e.description)+'</p>':'')+
+      (!owner&&conflicts.includes(state.me)?'<p class="heads">Heads-up: this overlaps something else on your schedule.</p>':'')+
+      '<div class="people"><span class="stack">'+people.slice(0,5).map(([m])=>avatar(m,'sm')).join('')+'</span><span class="sub">'+people.map(([m,r])=>memberLabel(m,group)+' ('+esc(r)+')'+(owner&&conflicts.includes(m)?'<span class="tag warn">Conflict</span>':'')).join(', ')+'</span></div>'+
       (owner?(e.pending.length?'<div class="actions">'+button('Retry emails','retry',e.id)+'</div>':''):'<div class="actions">'+button('Going','Going',e.id,mine==='Going'?'':'ghost')+button('Decline','Declined',e.id,mine==='Declined'?'danger':'ghost')+'</div>')+'</article>';
   }).join('')+'</div>';
 }
@@ -461,7 +507,7 @@ function readWorkSchedule(formElement){
   }));
 }
 function availability(){
-  return workScheduleForm()+'<div class="grid">'+card('<h2>Add a busy block</h2>'+form('block',nameField('Private label')+times()+'<label>Repeats<select name="repeat"><option value="once">Once</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></label>','Save block'))+
+  return workScheduleForm()+'<div class="grid">'+card('<h2>Add a busy block</h2>'+form('block',nameField('Private label')+times()+'<label>Repeats<select name="repeat"><option value="once">Once</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></label><p class="hint">Repeating blocks must start and end on the same day.</p>','Save block'))+
     card('<h2>Busy blocks</h2>'+(state.blocks.map(b=>'<div class="item"><div><strong>'+esc(b.title)+'</strong><p class="sub">'+when(b)+' · '+esc(b.repeat)+(b.legacyRepeat?' (first occurrence shown, repeats on the original Chicago clock)':'')+'</p></div>'+button('Remove','remove',b.id,'danger small')+'</div>').join('')||'<p class="sub">You have no busy blocks.</p>'))+'</div>';
 }
 function inviteCodePanel(g){
@@ -488,15 +534,70 @@ function booking(){
   if(!g)return emptyCard('Book','No groups yet','Create or join a group to book an event.','Open groups','Groups');
   const others=g.members.filter(m=>m!==state.me);
   return card((state.groups.length>1?'<div class="toolbar">'+picker()+'</div>':'<p class="sub">Group · '+esc(g.title)+'</p>')+'<form data-action="book">'+nameField('Event name')+times(bookDay)+
-    '<fieldset><legend>Who should come?</legend>'+(others.length?'<div class="chips">'+others.map(m=>'<label class="chip"><input type="checkbox" name="members" value="'+esc(m)+'">'+avatar(m,'sm')+memberLabel(m,g)+'</label>').join('')+'</div>':'<p class="sub">Invite someone to this group first.</p>')+
-    '</fieldset><div class="actions"><button>Book and email guests</button><button type="submit" class="ghost" value="check">Check availability</button></div></form>');
+    '<label>Details <span class="opt">(optional)</span><textarea name="description" rows="4" maxlength="2000" placeholder="Agenda, place, what to bring…"></textarea></label>'+
+    '<fieldset><legend>Who should come?</legend>'+(others.length?'<div class="who-head">'+button('Select all','selectAll','','ghost small')+'<span class="sub" id="whoCount" aria-live="polite">0 of '+others.length+' selected</span></div>'+
+      '<div class="chips">'+others.map(m=>'<label class="chip"><input type="checkbox" name="members" value="'+esc(m)+'">'+avatar(m,'sm')+memberLabel(m,g)+'</label>').join('')+'</div>':'<p class="sub">Invite someone to this group first.</p>')+
+    '</fieldset><label>Reminder<select name="reminderDays">'+REMINDERS.map(([d,l])=>'<option value="'+d+'">'+l+'</option>').join('')+'</select></label>'+
+    '<p class="hint">Everyone attending gets a reminder email that morning, plus an app notification if they turned notifications on. Busy guests get a heads-up in their RSVP email.</p>'+
+    '<div class="actions"><button>Book and email guests</button><button type="submit" class="ghost" value="check">Check availability</button></div></form>');
+}
+// Keeps the Select all button and the count in step with the member checkboxes.
+function updateWho(formEl){
+  const boxes=[...formEl.querySelectorAll('[name=members]')], checked=boxes.filter(b=>b.checked).length;
+  const btn=formEl.querySelector('[data-do=selectAll]'), count=formEl.querySelector('#whoCount');
+  if(btn)btn.textContent=boxes.length&&checked===boxes.length?'Clear all':'Select all';
+  if(count)count.textContent=checked+' of '+boxes.length+' selected';
 }
 function profile(){
   const p=state.profiles[state.me]||{};
   return '<div class="grid">'+card('<div class="profile-hero">'+avatar(state.me,'lg')+'<div><h2>'+esc(personName(state.me))+'</h2><p class="sub">'+esc(state.me)+'</p></div></div>'+
     form('profile',displayField(p.name)+'<label>Profile photo<input type="file" name="picture" accept="image/jpeg,image/png,image/webp"></label>'+(p.photo?'<label class="check"><input type="checkbox" name="removePhoto">Remove current photo</label>':''),'Save profile'))+
-    card('<h2>This device</h2><p class="sub">'+(remembered()?'You stay signed in on this device until you sign out.':'You will need your PIN again after this browser session ends. Choose “Keep me signed in” when you sign in to skip it.')+'</p>'+button('Sign out','signOut','','danger'))+'</div>';
+    card('<h2>This device</h2><p class="sub">'+(remembered()?'You stay signed in on this device until you sign out.':'You will need your PIN again after this browser session ends. Choose “Keep me signed in” when you sign in to skip it.')+'</p>'+button('Sign out','signOut','','danger'))+
+    notifyCard()+'</div>';
 }
+
+/* Notifications. Browsers only let a top-level page ask for notification permission, and this app
+   runs in Apps Script's sandboxed frame. So the Common Hours site (the installable app shell)
+   asks for permission and shows the notifications; this page sends it your upcoming events. */
+const SHELL_ORIGIN='https://dtejada3.github.io';
+let bridge=null, pollTimer=0;
+function toShell(msg){try{if(window.top!==window)window.top.postMessage(msg,SHELL_ORIGIN);}catch(_){}}
+function notifyCard(){
+  const p=bridge&&bridge.permission;
+  const body=!bridge?'<p class="sub">Open Common Hours from <a href="'+APP_URL+'">'+APP_URL.replace('https://','')+'</a> or the installed app to get notifications. Reminder emails arrive either way.</p>'
+    :p==='granted'?'<p class="sub">On for this device: alerts for new invitations, 15 minutes before events start, and on reminder days while Common Hours is open or running in the background.</p>'+button('Send a test notification','testNotify')
+    :p==='denied'?'<p class="sub">Blocked by this browser. Allow notifications for dtejada3.github.io in your browser or phone settings, then reopen Common Hours.</p>'
+    :p==='unsupported'?'<p class="sub">This browser cannot show notifications. On iPhone or iPad, add Common Hours to your Home Screen first (iOS 16.4 or later).</p>'
+    :'<p class="sub">Get an alert when you are invited to an event and 15 minutes before it starts.</p>'+button('Turn on notifications','enableNotify','','');
+  return '<section class="card" id="notifyCard"><h2>Notifications</h2>'+body+'</section>';
+}
+function shellEvents(events){
+  return events.filter(e=>e.endMs>Date.now()).map(e=>({id:e.id,title:e.title,owner:e.owner,ownerName:e.ownerName||personName(e.owner),
+    status:e.status||e.responses[state.me],startMs:e.startMs,endMs:e.endMs,allDay:!!e.allDay,reminderDays:e.reminderDays||0,when:e.when||whenText(e)}));
+}
+function syncShell(){if(bridge&&state)toShell({type:'ch:events',me:state.me,events:shellEvents(state.events)});}
+// Background check for new invitations; it never re-renders, so it cannot disturb a form in progress.
+function quietRpc(action,data={}){
+  return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).request(action,token,data));
+}
+async function poll(){
+  if(!bridge||!state||!token)return;
+  try{const r=await quietRpc('upcoming');if(state&&r.me===state.me)toShell({type:'ch:events',me:r.me,events:shellEvents(r.events)});}catch(_){}
+}
+function schedulePoll(){
+  clearTimeout(pollTimer);
+  pollTimer=setTimeout(()=>{poll().finally(schedulePoll);},document.visibilityState==='visible'?5*60e3:15*60e3);
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){poll();schedulePoll();}});
+addEventListener('message',e=>{
+  if(e.origin!==SHELL_ORIGIN||!e.data||e.data.type!=='ch:status')return;
+  const first=!bridge, changed=!bridge||bridge.permission!==e.data.permission;
+  bridge={permission:String(e.data.permission)};
+  if(first){syncShell();schedulePoll();}
+  // Update only the card so nothing else on the page (such as a half-filled form) is redrawn.
+  const cardEl=$('#notifyCard');if(changed&&cardEl)cardEl.outerHTML=notifyCard();
+});
+toShell({type:'ch:hello'});
 async function photoThumbnail(file){
   if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>12*1024*1024)throw Error('Choose a JPEG, PNG or WebP photo under 12 MB.');
   const url=URL.createObjectURL(file);
@@ -509,9 +610,9 @@ async function photoThumbnail(file){
     return canvas.toDataURL('image/jpeg',.78).split(',')[1];
   }finally{URL.revokeObjectURL(url);}
 }
-function ask(title,text,label,task){
+function ask(title,text,label,task,cls='danger'){
   pendingConfirm=task;
-  confirmBox.innerHTML='<h2 id="confirmTitle">'+title+'</h2><p class="sub">'+text+'</p><div class="actions">'+button(label,'confirmYes','','danger')+button('Cancel','closeDialog')+'</div>';
+  confirmBox.innerHTML='<h2 id="confirmTitle">'+title+'</h2><p class="sub">'+text+'</p><div class="actions">'+button(label,'confirmYes','',cls)+button('Cancel','closeDialog')+'</div>';
   openModal(confirmBox,'confirm');
 }
 const groupTask=(action,extra={})=>async()=>{const r=await rpc(action,{group:current().id,...extra});await reloadState();return r.message||'';};
@@ -528,7 +629,10 @@ function doSignOut(){run(async()=>{await rpc('logout');signOut();return 'Signed 
 
 view.addEventListener('change',e=>{
   if(e.target.name==='activeDay'){const fields=e.target.closest('.workday').querySelector('fieldset');fields.hidden=fields.disabled=!e.target.checked;}
-  if(e.target.name==='allDay'){const t=e.target.closest('form').querySelector('.timefields');t.hidden=e.target.checked;t.querySelectorAll('input').forEach(i=>{i.disabled=e.target.checked;});}
+  if(e.target.name==='allDay'){e.target.closest('form').querySelectorAll('.timefield').forEach(l=>{l.hidden=e.target.checked;l.querySelector('input').disabled=e.target.checked;});}
+  // The end date follows the start date and cannot be earlier.
+  if(e.target.name==='day'){const end=e.target.form&&e.target.form.querySelector('[name=endDay]');if(end){end.min=e.target.value;if(!end.value||end.value<e.target.value)end.value=e.target.value;}}
+  if(e.target.name==='members')updateWho(e.target.form);
   if(e.target.id==='group'){selected=e.target.value;if(page==='Calendar')run(loadCalendar);else render();}
 });
 view.addEventListener('submit',e=>{
@@ -537,8 +641,9 @@ view.addEventListener('submit',e=>{
   if(action==='login'||action==='verify')input.remember=data.has('remember');
   if(['block','book','check'].includes(action))input.allDay=data.has('allDay');
   if(action==='saveWorkSchedule')input.shifts=readWorkSchedule(f);
-  if(action==='book'||action==='check')input.members=data.getAll('members');
+  if(action==='book'||action==='check'){input.members=data.getAll('members');input.reminderDays=Number(input.reminderDays||0);}
   if(state&&current())input.group=current().id;
+  const booked=async r=>{page='Schedule';bookDay='';replaceView({page});await reloadState();return r.message;};
   run(async()=>{
     if(action==='profile'){
       const file=data.get('picture');delete input.picture;
@@ -548,10 +653,18 @@ view.addEventListener('submit',e=>{
     if(action==='verify')input.email=address;
     const result=await rpc(action,input);
     if(action==='register'){address=input.email;mode='verify';pushView({auth:'verify'});render();return 'If registration is available, check your email.';}
-    if(action==='check')return result.message;
+    if(action==='check')return {message:result.message,tone:result.conflicts.length?'warn':'ok'};
+    // Busy guests do not block a booking: the organizer confirms, then RSVP emails ask guests to confirm.
+    if(action==='book'&&result.needsConfirm){
+      const names=result.conflicts.map(m=>m===state.me?'You':personName(m));
+      const list=names.length>1?names.slice(0,-1).join(', ')+' and '+names[names.length-1]:names[0];
+      ask('Schedule conflict',esc(list)+(names.length>1||names[0]==='You'?' have':' has')+' something else at this time. You can still book: everyone gets an RSVP email, and busy guests are asked to confirm whether they can attend.',
+        'Book anyway',async()=>booked(await rpc('book',{...input,confirmConflicts:true})),'');
+      return {message:'Not booked yet. Review the conflict.',tone:'warn'};
+    }
+    if(action==='book')return booked(result);
     if(result.token){rememberToken(result.token,result.remember);replaceView({page:'Calendar'});}
     if(result.group)selected=result.group;
-    if(action==='book'){page='Schedule';bookDay='';replaceView({page});}
     await reloadState();
     return result.message||({invite:'Invitation emailed.',block:'Busy block saved.',rename:'Group renamed.'}[action]||'');
   });
@@ -566,7 +679,11 @@ document.addEventListener('click',e=>{
     const dialog=$('#dayDetail'), g=current(), free=new Set(calendarData.days[id]);
     const section=(title,cls,emails,empty)=>'<section class="avail '+cls+'"><h3><i></i>'+title+'<span class="count">'+emails.length+'</span></h3>'+
       (emails.length?'<ul class="roster">'+emails.map(m=>'<li class="member">'+avatar(m,'sm')+'<span class="who-text"><b>'+memberLabel(m,g)+'</b></span></li>').join('')+'</ul>':'<p class="sub">'+empty+'</p>')+'</section>';
+    const mine=eventsOn(id);
     dialog.innerHTML='<h2 id="dayTitle">'+dateLabel(id,{weekday:'long',month:'long',day:'numeric'})+'</h2><p class="sub">Available means at least 30 free minutes that day, Manila time.</p>'+
+      (mine.length?'<section class="avail events"><h3><i></i>Your events<span class="count">'+mine.length+'</span></h3><ul class="mine">'+mine.map(e=>
+        '<li style="--accent:'+ACCENTS[hash(e.id)%ACCENTS.length]+'"><b>'+esc(e.title)+'</b><div class="sub">'+when(e)+' · '+esc(e.owner===state.me?'Organizer':e.responses[state.me])+'</div>'+
+        (e.description?'<p class="notes">'+esc(e.description)+'</p>':'')+'</li>').join('')+'</ul></section>':'')+
       section('Available','yes',g.members.filter(m=>free.has(m)),'Nobody has 30 free minutes.')+
       section('Not available','no',g.members.filter(m=>!free.has(m)),'Everyone is available.')+
       '<div class="actions">'+button('Book on this day','bookDay',id,'')+button('Close','closeDialog')+'</div>';
@@ -575,7 +692,7 @@ document.addEventListener('click',e=>{
   if(action==='closeDialog'){pendingConfirm=null;closeModal(b.closest('dialog'));return;}
   if(action==='confirmYes'){const task=pendingConfirm;pendingConfirm=null;closeModal(confirmBox);if(task)run(task);return;}
   // Swap the day dialog's history entry for the Book page, so Back returns to the calendar.
-  if(action==='bookDay'){modalOpen=false;b.closest('dialog').close();bookDay=id;page='Book';replaceView({page});render();window.scrollTo({top:0});return;}
+  if(action==='bookDay'){modalOpen=false;b.closest('dialog').close();bookDay=id;page='Book';replaceView({page});render();scroller.scrollTo({top:0});return;}
   if(action==='month'){const date=new Date(month+'-01T00:00:00Z');date.setUTCMonth(date.getUTCMonth()+Number(id));month=date.toISOString().slice(0,7);run(loadCalendar);return;}
   if(action==='refreshMonth'){run(loadCalendar);return;}
   if(action==='page'){go(id);return;}
@@ -586,6 +703,9 @@ document.addEventListener('click',e=>{
   if(action==='clearJoinCode'){ask('Turn off the invite code?','Nobody can join with the current code. You can create a new one later.','Turn off',groupTask('clearJoinCode'));return;}
   if(action==='removeMember'){ask('Remove '+esc(personName(id))+'?','They lose access to '+esc(current().title)+' and its calendar. Events they were already invited to stay on their schedule.','Remove member',groupTask('removeMember',{email:id}));return;}
   if(action==='signOut'){doSignOut();return;}
+  if(action==='selectAll'){const f=b.closest('form'), boxes=[...f.querySelectorAll('[name=members]')], all=boxes.every(x=>x.checked);boxes.forEach(x=>{x.checked=!all;});updateWho(f);return;}
+  if(action==='enableNotify'){toShell({type:'ch:enable'});say('Choose Allow when your browser asks.');return;}
+  if(action==='testNotify'){toShell({type:'ch:test'});say('Test notification sent.');return;}
   run(async()=>{const response=['Going','Declined'].includes(action)?await rpc('rsvp',{id,answer:action}):await rpc(action,{id});await reloadState();return response.message||'Schedule updated.';});
 });
 notice.addEventListener('click',()=>{if(notice.dataset.tone!=='busy')say('');});

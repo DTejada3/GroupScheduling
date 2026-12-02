@@ -189,23 +189,41 @@ function groupView_(group, me) {
   return group.owner === me ? {...rest, joinCode:joinCode || ''} : rest;
 }
 
-// All-day slots cover 00:00 to 23:59 Manila time, the widest range the time inputs allow.
+const MAX_RANGE_DAYS = 31;
+
+function addDays_(day, n) {
+  return new Date(Date.parse(day + 'T00:00:00Z') + n * 24 * HOUR).toISOString().slice(0, 10);
+}
+
+function daysBetween_(from, to) {
+  return Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / (24 * HOUR));
+}
+
+// A slot runs from its start date and time to its end date and time, Manila time.
+// All-day slots cover 00:00 on the start date to 23:59 on the end date.
 function interval_(input) {
   const allDay = input.allDay === true;
   const day = input.day;
+  const endDay = input.endDay || day;
   const start = allDay ? '00:00' : input.start;
   const end = allDay ? '23:59' : input.end;
-  const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-  require_(/^\d{4}-\d{2}-\d{2}$/.test(day) && time.test(start) && time.test(end) && start < end,
-    'Choose a date and an end time after the start on the same day.');
-  for (const value of [start, end]) {
-    const local = day + ' ' + value;
+  const date = /^\d{4}-\d{2}-\d{2}$/, time = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+  require_(date.test(day) && date.test(endDay), 'Choose a start date and an end date.');
+  require_(endDay >= day, 'The end date must be on or after the start date.');
+  require_(daysBetween_(day, endDay) < MAX_RANGE_DAYS, 'Choose a range of up to ' + MAX_RANGE_DAYS + ' days.');
+  require_(time.test(start) && time.test(end), 'Choose a start time and an end time.');
+  require_(endDay > day || start < end, 'The end time must be after the start time.');
+  for (const [d, value] of [[day, start], [endDay, end]]) {
+    const local = d + ' ' + value;
     const instant = Utilities.parseDate(local, ZONE, 'yyyy-MM-dd HH:mm');
     require_(Utilities.formatDate(instant, ZONE, 'yyyy-MM-dd HH:mm') === local, 'Choose an existing date and local time.');
   }
-  return allDay ? {day, start, end, zone:ZONE, allDay:true} : {day, start, end, zone:ZONE};
+  const slot = {day, endDay, start, end, zone:ZONE};
+  if (allDay) slot.allDay = true;
+  return slot;
 }
 
+// Whether a repeating (or single) block occurs on `slot.day` with clock times overlapping the slot.
 function sameZoneOverlap_(block, slot) {
   if (block.day > slot.day || block.start >= slot.end || slot.start >= block.end) return false;
   if (block.day === slot.day || block.repeat === 'daily') return true;
@@ -216,16 +234,32 @@ function instant_(day, time, zone) {
   return Utilities.parseDate(day + ' ' + time, zone, 'yyyy-MM-dd HH:mm');
 }
 
+// Start and end instants (ms). An all-day end of 23:59 counts through midnight.
+function span_(r) {
+  const zone = r.zone || LEGACY_ZONE;
+  const from = instant_(r.day, r.start, zone).getTime();
+  const to = instant_(r.endDay || r.day, r.end, zone).getTime() + (r.allDay ? 60000 : 0);
+  return [from, to];
+}
+
+function repeats_(r) {
+  return r.repeat === 'daily' || r.repeat === 'weekly';
+}
+
 function overlaps_(block, slot) {
-  const blockZone = block.zone || LEGACY_ZONE;
-  const slotZone = slot.zone || LEGACY_ZONE;
-  if (blockZone === slotZone) return sameZoneOverlap_(block, slot);
-  const from = instant_(slot.day, slot.start, slotZone);
-  const to = instant_(slot.day, slot.end, slotZone);
-  const dates = new Set([from, new Date(to.getTime() - 1)].map(t => Utilities.formatDate(t, blockZone, 'yyyy-MM-dd')));
-  for (const day of dates) {
+  const [from, to] = span_(slot);
+  if (!repeats_(block)) {
+    const [a, b] = span_(block);
+    return a < to && from < b;
+  }
+  // Repeating blocks are single-day windows: test each date the slot touches in the block's zone.
+  const zone = block.zone || LEGACY_ZONE;
+  const last = Utilities.formatDate(new Date(to - 1), zone, 'yyyy-MM-dd');
+  for (let day = Utilities.formatDate(new Date(from), zone, 'yyyy-MM-dd'); day <= last; day = addDays_(day, 1)) {
     if (!sameZoneOverlap_(block, {day, start:'00:00', end:'24:00'})) continue;
-    if (instant_(day, block.start, blockZone) < to && from < instant_(day, block.end, blockZone)) return true;
+    const a = instant_(day, block.start, zone).getTime();
+    const b = instant_(day, block.end, zone).getTime() + (block.allDay ? 60000 : 0);
+    if (a < to && from < b) return true;
   }
   return false;
 }
@@ -283,13 +317,17 @@ function workSchedule_(input) {
 
 function workOverlaps_(schedule, slot) {
   if (!schedule || !schedule.length) return false;
-  const day = new Date(slot.day).getUTCDay();
-  const from = day * 1440 + clockMinutes_(slot.start);
-  const to = day * 1440 + clockMinutes_(slot.end) + (slot.endDay && slot.endDay !== slot.day ? 1440 : 0);
-  const week = 7 * 1440;
+  // Minutes from the start of the slot's first week; multi-day slots can span several weeks.
+  const dow = new Date(slot.day).getUTCDay();
+  const from = dow * 1440 + clockMinutes_(slot.start);
+  const to = dow * 1440 + daysBetween_(slot.day, slot.endDay || slot.day) * 1440 + clockMinutes_(slot.end) + (slot.allDay ? 1 : 0);
+  const week = 7 * 1440, weeks = Math.ceil(to / week);
   return schedule.some(shift => shiftSegments_(shift).some(([start, end]) => {
-    const offset = shift.day * 1440;
-    return [-week, 0, week].some(w => offset + start + w < to && from < offset + end + w);
+    for (let k = -1; k <= weeks; k++) {
+      const offset = shift.day * 1440 + k * week;
+      if (offset + start < to && from < offset + end) return true;
+    }
+    return false;
   }));
 }
 
@@ -364,8 +402,12 @@ function groupCalendar_(rows, group, month, now) {
     if (e.type !== 'event') continue;
     const guests = Object.keys(e.responses).filter(m => members.has(m) && e.responses[m] !== 'Declined');
     if (!guests.length) continue;
-    const range = [e.start,e.end].map(t => (instant_(e.day,t,e.zone || LEGACY_ZONE)-localEpoch)/60000);
+    const range = span_(e).map(t => (t-localEpoch)/60000);
     guests.forEach(m => busy.get(m).push(range));
+  }
+  // One-off blocks (possibly several days long) use their instants; repeating ones are expanded per day below.
+  for (const b of blocks) {
+    if (!repeats_(b)) busy.get(b.email).push(span_(b).map(t => (t-localEpoch)/60000));
   }
   for (let i=-1; i<count; i++) {
     const date = new Date(first + i*24*HOUR);
@@ -376,9 +418,10 @@ function groupCalendar_(rows, group, month, now) {
       if (shift) shiftSegments_(shift).forEach(([a,b]) => busy.get(u.email).push([base+a,base+b]));
     }
     for (const b of blocks) {
-      if (!sameZoneOverlap_(b,{day,start:'00:00',end:'24:00'})) continue;
+      if (!repeats_(b) || !sameZoneOverlap_(b,{day,start:'00:00',end:'24:00'})) continue;
       const range = [b.start,b.end].map(t => b.zone === ZONE ? base+clockMinutes_(t) :
         (instant_(day,t,LEGACY_ZONE)-localEpoch)/60000);
+      if (b.allDay) range[1] += 1;
       busy.get(b.email).push(range);
     }
   }
@@ -399,19 +442,94 @@ function groupCalendar_(rows, group, month, now) {
   return {group:group.id, month, today, days};
 }
 
-function sendEvent_(db, event) {
+const REMINDER_DAYS = [0, 1, 2, 3, 7, 14];
+
+function description_(raw) {
+  const text = String(raw || '').replace(/\r\n?/g, '\n').trim();
+  require_(text.length <= 2000 && !/[\x00-\x08\x0b-\x1f]/.test(text), 'Keep event details under 2,000 characters.');
+  return text;
+}
+
+// "2026-12-09, 10:00–11:00", "2026-12-09 10:00 – 2026-12-11 17:00" or "2026-12-09 – 2026-12-11, all day".
+function whenText_(event) {
   const local = manilaView_(event);
+  const endDay = local.endDay || local.day;
+  const text = event.allDay ? local.day + (endDay !== local.day ? ' – ' + endDay : '') + ', all day'
+    : endDay !== local.day ? local.day + ' ' + local.start + ' – ' + endDay + ' ' + local.end
+    : local.day + ', ' + local.start + '–' + local.end;
+  return text + ' (Manila, UTC+8)';
+}
+
+function displayName_(db, email) {
+  const user = db.rows.find(r => r.type === 'user' && r.email === email);
+  return user && user.displayName ? user.displayName + ' (' + email + ')' : email;
+}
+
+function sendEvent_(db, event) {
+  const details = event.description ? '\n\nDetails:\n' + event.description : '';
   for (const email of event.pending.slice()) {
+    const heads = (event.conflicts || []).includes(email)
+      ? '\n\nHeads-up: this overlaps something already on your Common Hours schedule. Please confirm whether you can attend.' : '';
     try {
       MailApp.sendEmail(email, 'RSVP requested · ' + event.title,
-        event.owner + ' invited you to ' + event.title + '.\n' + local.day + ', ' +
-        (event.allDay ? 'all day' : local.start + '–' + (local.endDay && local.endDay !== local.day ? local.endDay + ' ' : '') + local.end) +
-        ' (Manila, UTC+8).\n\nSign in and respond under Your schedule:\n' + APP_URL);
+        displayName_(db, event.owner) + ' invited you to ' + event.title + '.\n' + whenText_(event) + details + heads +
+        '\n\nSign in and respond under Your schedule:\n' + APP_URL);
     } catch (e) { continue; }
     event.pending = event.pending.filter(address => address !== email);
     db.save(event);
   }
   return {message:event.pending.length ? 'Booked. Some emails are pending. Use Retry emails on your schedule.' : 'Booked. RSVP emails sent.'};
+}
+
+// Run once from the editor (as the owner) to schedule the daily reminder job at 8 AM Manila time.
+function installReminderTrigger() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'sendReminders')
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('sendReminders').timeBased().everyDays(1).atHour(8).inTimezone(ZONE).create();
+}
+
+// Daily: email everyone still attending once the event is within its reminder window.
+// Recipients already reminded are recorded, so a failed send is retried the next day.
+function sendReminders() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const db = database_();
+    const now = Date.now();
+    const today = Utilities.formatDate(new Date(now), ZONE, 'yyyy-MM-dd');
+    for (const event of db.rows) {
+      if (event.type !== 'event' || !event.reminderDays) continue;
+      const local = manilaView_(event);
+      if (span_(event)[0] <= now || today < addDays_(local.day, -event.reminderDays)) continue;
+      const reminded = event.reminded || [];
+      const due = Object.keys(event.responses).filter(m => event.responses[m] !== 'Declined' && !reminded.includes(m));
+      if (!due.length) continue;
+      const left = daysBetween_(today, local.day);
+      const lead = left === 0 ? 'today' : left === 1 ? 'tomorrow' : 'in ' + left + ' days';
+      for (const email of due) {
+        try {
+          MailApp.sendEmail(email, 'Reminder · ' + event.title + ' ' + lead,
+            event.title + ' is ' + lead + '.\n' + whenText_(event) +
+            (event.description ? '\n\nDetails:\n' + event.description : '') +
+            '\n\nYour RSVP: ' + event.responses[email] + '\nOpen Common Hours: ' + APP_URL);
+          reminded.push(email);
+        } catch (e) { /* Retry tomorrow. */ }
+      }
+      event.reminded = reminded;
+      db.save(event);
+    }
+  } finally {
+    try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
+  }
+}
+
+// Only the organizer sees who else has a conflict; guests see just their own.
+function eventView_(event, me) {
+  const view = manilaView_(event);
+  const {row, reminded, ...rest} = view;
+  const [startMs, endMs] = span_(event);
+  return {...rest, endDay:view.endDay || view.day, startMs, endMs,
+    conflicts:(event.conflicts || []).filter(m => event.owner === me || m === me)};
 }
 
 // The script lock covers the final conflict check, writes and RSVP transitions.
@@ -435,7 +553,16 @@ function request(action, token, input) {
       if (!user.folderId) { ensureUserFolder_(user); changed = true; }
       if (changed) db.save(user);
       return {me, groups:groups.map(g => groupView_(g, me)), profiles:profileDirectory_(db.rows,groups,me),
-        workSchedule:user.workSchedule || [], blocks:blocks.map(manilaView_), events:events.map(manilaView_)};
+        workSchedule:user.workSchedule || [], blocks:blocks.map(manilaView_), events:events.map(e => eventView_(e, me))};
+    }
+    // Light polling for browser notifications: no profiles, groups or calendar work.
+    if (action === 'upcoming') {
+      const names = new Map(db.rows.filter(r => r.type === 'user').map(r => [r.email, r.displayName || r.email]));
+      return {me, events:events.filter(e => span_(e)[1] > now).map(e => {
+        const [startMs, endMs] = span_(e);
+        return {id:e.id, title:e.title, owner:e.owner, ownerName:names.get(e.owner) || e.owner, status:e.responses[me],
+          startMs, endMs, allDay:!!e.allDay, reminderDays:e.reminderDays || 0, when:whenText_(e)};
+      })};
     }
     if (action === 'calendar') {
       require_(group, 'Choose one of your groups.');
@@ -505,6 +632,7 @@ function request(action, token, input) {
     } else if (action === 'block') {
       const slot = interval_(input);
       require_(['once','daily','weekly'].includes(input.repeat), 'Choose a repeat option.');
+      require_(input.repeat === 'once' || slot.endDay === slot.day, 'Repeating blocks must start and end on the same day.');
       const block = {...slot, repeat:input.repeat};
       require_(!events.some(e => e.responses[me] !== 'Declined' && overlaps_(block,e)), 'This block overlaps a booked event.');
       db.save({...block, type:'block', id:secret_(), title:title_(input.title), email:me});
@@ -520,16 +648,28 @@ function request(action, token, input) {
       // An all-day event can still be booked for the rest of today.
       require_(slot.allDay ? slot.day >= Utilities.formatDate(new Date(), ZONE, 'yyyy-MM-dd')
         : Utilities.parseDate(slot.day+' '+slot.start, ZONE,'yyyy-MM-dd HH:mm').getTime() > Date.now(), 'Choose a future time.');
+      const title = action === 'book' ? title_(input.title) : '';
+      const description = description_(input.description);
+      const reminderDays = Number(input.reminderDays || 0);
+      require_(REMINDER_DAYS.includes(reminderDays), 'Choose a reminder option.');
+      // Conflicts are a warning, not a block: busy guests confirm by RSVP.
       const busy = conflicts_(db.rows, members, slot, '');
-      require_(!busy.length, 'Unavailable at this time: ' + busy.join(', '));
-      if (action === 'check') return {message:'Everyone selected is available.'};
+      const names = busy.map(m => m === me ? 'you' : (db.rows.find(r => r.type === 'user' && r.email === m) || {}).displayName || m);
+      if (action === 'check') {
+        return busy.length ? {conflicts:busy, message:'Busy at this time: ' + names.join(', ') + '. You can still book; they will get an RSVP email to confirm.'}
+          : {conflicts:[], message:'Everyone selected is available.'};
+      }
+      if (busy.length && input.confirmConflicts !== true) return {needsConfirm:true, conflicts:busy, names};
       const responses = {};
       members.forEach(m => responses[m] = m === me ? 'Going' : 'Invited');
-      return sendEvent_(db, db.save({...slot, type:'event', id:secret_(), title:title_(input.title), group:group.id, owner:me, responses, pending:members.filter(m => m !== me)}));
+      return sendEvent_(db, db.save({...slot, type:'event', id:secret_(), title, description, reminderDays, conflicts:busy,
+        group:group.id, owner:me, responses, pending:members.filter(m => m !== me)}));
     } else if (action === 'rsvp') {
       require_(event && event.owner !== me && ['Going','Declined'].includes(input.answer), 'Invalid RSVP.');
-      if (input.answer === 'Going') require_(!conflicts_(db.rows,[me],event,event.id).length, 'Your schedule now conflicts.');
       event.responses[me] = input.answer; db.save(event);
+      if (input.answer === 'Declined') return {message:'You declined ' + event.title + '.'};
+      return {message:conflicts_(db.rows,[me],event,event.id).length
+        ? 'You are going. Heads-up: this overlaps something else on your schedule.' : 'You are going to ' + event.title + '.'};
     } else if (action === 'retry') {
       require_(event && event.owner === me, 'Only the organizer can retry emails.');
       return sendEvent_(db,event);

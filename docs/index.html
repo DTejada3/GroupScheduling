@@ -38,11 +38,18 @@
     <button class="install" id="installButton" type="button">Install</button>
     <button class="dismiss" id="dismissButton" type="button">Not now</button>
   </div>
+  <div class="bar" id="notifyBar" hidden>
+    <img src="icons/icon-192.png" alt="">
+    <p><strong>Turn on notifications</strong><br><span>Get an alert when you are invited and 15 minutes before events start.</span></p>
+    <button class="install" id="notifyButton" type="button">Turn on</button>
+    <button class="dismiss" id="notifyDismiss" type="button">Not now</button>
+  </div>
   <div class="bar offline" id="offlineBar" role="status" hidden>
     <p>You are offline. Common Hours needs a connection to load your schedule.</p>
   </div>
   <iframe id="app" title="Common Hours group scheduling" allow="clipboard-write"
     src="https://script.google.com/macros/s/AKfycbxw_zezEEaFxkS2c43rGPZXrzAowoQvgDBtZuaEb-1_CknWRScBaEjW_uW1jsa749EjSA/exec"></iframe>
+  <script src="notify.js"></script>
   <script>
     'use strict';
     if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
@@ -80,6 +87,74 @@
       installButton.hidden = true;
       installBar.hidden = false;
     }
+
+    /* Notifications. The scheduling app runs in Apps Script's sandboxed frame, where browsers do not
+       allow notification permission, so this page asks for permission and shows the alerts. The app
+       sends its upcoming events here with postMessage; only messages from Apps Script's sandbox
+       origin that come from inside our own frame are accepted. */
+    const N = CommonHoursNotify;
+    const frame = document.getElementById('app');
+    const notifyBar = document.getElementById('notifyBar');
+    const APP_FRAME_ORIGIN = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
+    const STORE_KEY = 'commonHoursNotify', NOTIFY_DISMISS_KEY = 'notifyDismissedAt';
+    const supported = 'Notification' in window && 'serviceWorker' in navigator;
+    let events = [], app = null;
+    const permission = () => supported ? Notification.permission : 'unsupported';
+    const readStore = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (_) { return {}; } };
+    const writeStore = s => { try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (_) {} };
+    const notifyDismissed = () => { try { return Date.now() - Number(localStorage.getItem(NOTIFY_DISMISS_KEY) || 0) < 14 * 864e5; } catch (_) { return false; } };
+
+    function fromOurFrame(source) {
+      for (let w = source, i = 0; w && i < 10; w = w.parent, i++) {
+        if (w === frame.contentWindow) return true;
+        if (w === w.parent) break;
+      }
+      return false;
+    }
+    function reply() {
+      if (app) app.source.postMessage({type: 'ch:status', permission: permission()}, app.origin);
+    }
+    async function show(notes) {
+      if (!notes.length || permission() !== 'granted') return;
+      writeStore(N.markSent(readStore(), notes, Date.now()));
+      const reg = await navigator.serviceWorker.ready;
+      for (const n of notes) {
+        await reg.showNotification(n.title, {body: n.body, tag: n.key, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: {url: './'}});
+      }
+    }
+    function checkDue() {
+      if (events.length) show(N.due(readStore(), events, Date.now())).catch(() => {});
+    }
+    async function enable() {
+      if (!supported) return reply();
+      try { await Notification.requestPermission(); } catch (_) {}
+      notifyBar.hidden = permission() !== 'default';
+      reply();
+      checkDue();
+    }
+    document.getElementById('notifyButton').addEventListener('click', enable);
+    document.getElementById('notifyDismiss').addEventListener('click', () => {
+      notifyBar.hidden = true;
+      try { localStorage.setItem(NOTIFY_DISMISS_KEY, String(Date.now())); } catch (_) {}
+    });
+    addEventListener('message', event => {
+      const msg = event.data;
+      if (!APP_FRAME_ORIGIN.test(event.origin) || !msg || typeof msg !== 'object' || !fromOurFrame(event.source)) return;
+      app = {source: event.source, origin: event.origin};
+      if (msg.type === 'ch:hello') reply();
+      else if (msg.type === 'ch:enable') enable();
+      else if (msg.type === 'ch:test') show([{key: 'test:' + Date.now(), title: 'Common Hours', body: 'Notifications are working on this device.'}]).catch(() => {});
+      else if (msg.type === 'ch:signout') { events = []; notifyBar.hidden = true; }
+      else if (msg.type === 'ch:events' && typeof msg.me === 'string') {
+        events = N.clean(msg.events);
+        const result = N.sync(readStore(), msg.me.slice(0, 254), events);
+        writeStore(result.store);
+        show(result.notes).catch(() => {});
+        checkDue();
+        if (permission() === 'default' && !notifyDismissed()) notifyBar.hidden = false;
+      }
+    });
+    setInterval(checkDue, 60 * 1000);
 
     // Reload the app frame when the connection returns.
     const offlineBar = document.getElementById('offlineBar');
