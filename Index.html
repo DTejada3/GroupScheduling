@@ -1,93 +1,442 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><base target="_top"><title>Common Hours</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#0f172a"><base target="_top"><title>Common Hours</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap">
 <style>
-:root{color-scheme:light;--ink:#153f36;--paper:#faf9f3;--line:#d6daca;--green:#1f5847;--lime:#d9ed9f}*{box-sizing:border-box}body{margin:0;background:var(--paper);font:16px/1.5 "Segoe UI",Arial,sans-serif;color:var(--ink)}header,main,footer{max-width:1024px;margin:auto;padding:22px clamp(18px,5vw,60px)}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:12px}.brand{font: bold 24px Georgia,serif;letter-spacing:-1px}.mark{display:inline-block;vertical-align:-3px;margin-right:10px;width:21px;height:21px;border:5px solid var(--green);border-radius:50%;box-shadow:inset -4px 0 var(--lime)}main{min-height:75vh}h1,h2{font-family:Georgia,serif;font-weight:500;letter-spacing:-.04em;line-height:1.1}h1{font-size:clamp(40px,7vw,76px);margin:32px 0 18px}h2{font-size:29px;margin:0 0 16px}p{margin:8px 0 18px}button,input,select{font:inherit}button{background:var(--green);color:white;border:1px solid transparent;border-radius:7px;padding:9px 15px;cursor:pointer}button.alt,nav button{background:transparent;border-color:var(--line);color:var(--ink)}button:disabled{opacity:.55;cursor:wait}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #528bae;outline-offset:2px}nav,.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 22px}nav button[aria-current=page]{background:var(--lime);border-color:var(--lime)}section,.card{background:white;border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,32px);margin:16px 0}.auth{max-width:500px}.sub{color:#52695f}form{display:grid;gap:12px;margin:14px 0}label{display:grid;gap:4px;font-weight:600;font-size:14px}input,select{min-width:0;width:100%;background:#fff;border:1px solid #a8b5aa;border-radius:6px;padding:10px;color:var(--ink)}input[type=checkbox]{width:auto;accent-color:var(--green)}.check{display:flex;align-items:center;gap:8px}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}.grid section{margin:0}form button{justify-self:start}.item{padding:16px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.item strong{font-size:19px}.pill{font-size:13px;background:var(--lime);padding:3px 9px;border-radius:12px;display:inline-block;margin-right:8px}fieldset{border:1px solid var(--line);border-radius:6px}#notice:empty{display:none}#notice{padding:12px 16px;background:#eef0da;border-radius:7px;position:sticky;top:6px;z-index:1}footer{font-size:14px;color:#52695f;border-top:1px solid var(--line)}[hidden]{display:none!important}@media(max-width:520px){header,main{padding:16px}nav{gap:4px}nav button{padding:8px 11px}}
-/* Start with a single column so the form also fits a narrow embedded viewport. */
-.avatar{display:inline-grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:50%;overflow:hidden;background:#dcebc9;color:#214b37;font:600 1rem/1 system-ui;vertical-align:middle}
+:root{color-scheme:dark;--bg:#0f172a;--panel:#1e293b;--glass:rgba(30,41,59,.62);--glass-strong:rgba(30,41,59,.9);--line:rgba(148,163,184,.16);--line-strong:rgba(148,163,184,.32);--text:#e2e8f0;--muted:#94a3b8;--coral:#ff5a36;--coral-text:#ff8f73;--coral-soft:rgba(255,90,54,.14);--teal:#2dd4bf;--teal-text:#5eead4;--teal-soft:rgba(45,212,191,.13);--radius:18px;--ease:cubic-bezier(.2,.8,.2,1);--font:"Inter","Segoe UI",system-ui,-apple-system,sans-serif;--mono:ui-monospace,"Cascadia Code",Consolas,monospace}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;min-height:100vh;min-height:100dvh;color:var(--text);font:15px/1.55 var(--font);-webkit-font-smoothing:antialiased;
+  background:radial-gradient(900px 600px at -5% -10%,rgba(255,90,54,.17),transparent 60%),radial-gradient(800px 640px at 108% 4%,rgba(45,212,191,.13),transparent 58%),var(--bg);background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(rgba(148,163,184,.1) 1px,transparent 1px);background-size:22px 22px;-webkit-mask-image:linear-gradient(#000,transparent 70%);mask-image:linear-gradient(#000,transparent 70%)}
+[hidden]{display:none!important}
+.ic{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* Shell */
+#shell{position:relative;min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto}
+.topbar{position:sticky;top:0;z-index:20;grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:10px clamp(14px,4vw,32px);padding-top:max(10px,env(safe-area-inset-top));background:rgba(15,23,42,.72);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;font-weight:750;font-size:18px;letter-spacing:-.02em}
+.brand .logo{width:36px;height:36px;border-radius:10px;box-shadow:0 8px 20px -6px rgba(0,0,0,.6)}
+#who{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;min-width:0}
+#who span:last-child{max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:560px){#who span:last-child{display:none}.brand{font-size:16px}.brand .logo{width:32px;height:32px}}
+main{width:100%;max-width:1180px;margin:0 auto;padding:22px clamp(14px,4vw,40px) 40px;min-width:0}
+footer{grid-column:1/-1;padding:14px 16px calc(14px + env(safe-area-inset-bottom));text-align:center;font-size:13px;color:var(--muted)}
+#nav{position:fixed;z-index:25;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:rgba(15,23,42,.82);-webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);border-top:1px solid var(--line)}
+#nav button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:54px;padding:6px 2px;border-radius:12px;background:transparent;border:0;color:var(--muted);font-size:10.5px;font-weight:600;box-shadow:none}
+#nav button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#nav button[aria-current=page]{color:var(--coral-text);background:var(--coral-soft)}
+#nav button:hover{color:var(--text);transform:none}
+#shell.signed footer{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+@media (min-width:900px){
+  #shell.signed{grid-template-columns:232px minmax(0,1fr)}
+  #shell.signed footer{padding-bottom:16px}
+  #nav{position:sticky;top:74px;align-self:start;grid-row:2/4;display:flex;flex-direction:column;gap:4px;padding:22px 14px;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+  #nav button{flex-direction:row;justify-content:flex-start;gap:12px;min-height:46px;padding:10px 14px;font-size:14.5px;position:relative}
+  #nav button[aria-current=page]::before{content:"";position:absolute;left:-14px;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--coral)}
+}
+
+/* Type */
+h1,h2,h3{letter-spacing:-.025em;line-height:1.15}
+h1{font-size:clamp(28px,4.6vw,40px);font-weight:780;margin:4px 0 6px}
+h2{font-size:18px;font-weight:700;margin:0 0 10px}
+h3{font-size:17px;font-weight:700;margin:0 0 4px}
+p{margin:0 0 14px}
+.lede{color:var(--muted);margin:0 0 22px;max-width:62ch}
+.sub,.hint{color:var(--muted);font-size:14px}
+.hint{margin:-8px 0 0}
+.pagehead{margin-bottom:4px}
+
+/* Surfaces */
+.card{position:relative;margin:0 0 16px;padding:clamp(16px,2.6vw,26px);border-radius:var(--radius);border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.04),transparent 38%),var(--glass);-webkit-backdrop-filter:blur(16px) saturate(130%);backdrop-filter:blur(16px) saturate(130%);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 24px 48px -28px rgba(0,0,0,.7)}
+.card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(420px 120px at 100% 0,rgba(45,212,191,.07),transparent 70%)}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);margin-bottom:16px}
+.grid>.card{margin:0}
+@media (min-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Controls */
+button{font:inherit;font-weight:650;cursor:pointer;min-height:44px;padding:10px 18px;border-radius:12px;border:1px solid transparent;color:#0f172a;background:linear-gradient(135deg,#ff8257,#ff5a36 55%,#f04a2d);box-shadow:0 10px 24px -12px rgba(255,90,54,.85);display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .18s var(--ease),background-color .2s,border-color .2s,box-shadow .2s,color .2s}
+button:hover{transform:translateY(-1px);box-shadow:0 14px 28px -12px rgba(255,90,54,.95)}
+button:active{transform:translateY(0) scale(.98)}
+button:disabled{opacity:.5;cursor:progress;transform:none}
+button.ghost{background:rgba(148,163,184,.08);border-color:var(--line-strong);color:var(--text);box-shadow:none}
+button.ghost:hover{border-color:var(--teal);background:var(--teal-soft);box-shadow:none}
+button.danger{background:transparent;border-color:rgba(255,90,54,.45);color:var(--coral-text);box-shadow:none}
+button.danger:hover{background:var(--coral-soft);box-shadow:none}
+button.link{background:none;border:0;box-shadow:none;color:var(--teal-text);padding:4px 2px;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+button.small{min-height:38px;padding:6px 12px;font-size:14px}
+.icon-btn{width:44px;padding:0}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+form{display:grid;gap:14px;margin:0}
+form>button{justify-self:start}
+label{display:grid;gap:6px;font-size:13px;font-weight:600;color:#cbd5e1}
+input,select{width:100%;min-width:0;min-height:46px;font:inherit;font-size:16px;color:var(--text);background:rgba(15,23,42,.72);border:1px solid var(--line-strong);border-radius:12px;padding:10px 12px;transition:border-color .2s,box-shadow .2s}
+input:hover,select:hover{border-color:rgba(148,163,184,.5)}
+input:focus,select:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 4px rgba(45,212,191,.18)}
+input[type=checkbox]{width:20px;height:20px;min-height:0;padding:0;margin:0;accent-color:var(--coral);flex:none}
+input[type=file]{padding:7px}
+input[type=file]::file-selector-button{font:inherit;font-weight:600;color:var(--text);background:rgba(148,163,184,.12);border:1px solid var(--line-strong);border-radius:8px;padding:6px 12px;margin-right:12px;cursor:pointer}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;font-weight:500;color:var(--text)}
+fieldset{min-width:0;margin:0;padding:14px;border:1px solid var(--line);border-radius:14px}
+legend{padding:0 6px;font-size:13px;font-weight:650;color:var(--muted)}
+.row{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:520px){.row{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin-bottom:16px}
+.picker{max-width:340px;flex:1}
+
+/* Notice */
+#notice{position:fixed;z-index:60;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:min(92vw,520px);padding:12px 18px;border-radius:14px;border:1px solid var(--line-strong);border-left:4px solid var(--teal);background:var(--glass-strong);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 20px 44px -16px rgba(0,0,0,.8);font-weight:550;overflow-wrap:anywhere;cursor:pointer;animation:toast .35s var(--ease)}
+#notice:empty{display:none}
+#notice[data-tone=error]{border-left-color:var(--coral)}
+#notice[data-tone=busy]{border-left-color:var(--muted);cursor:default}
+
+/* People */
+.avatar{--size:34px;display:inline-grid;place-items:center;flex:none;width:var(--size);height:var(--size);border-radius:50%;overflow:hidden;border:2px solid var(--bg);background:var(--hue,linear-gradient(135deg,#ff8a65,#ff5a36));color:#0f172a;font-weight:780;font-size:calc(var(--size) * .44);line-height:1}
 .avatar img{width:100%;height:100%;object-fit:cover}
-.person,.monthbar{display:flex;align-items:center;gap:.65rem}
-.monthbar{justify-content:space-between;margin:20px 0}.monthbar h2{margin:0;font-size:clamp(20px,5vw,32px)}
-.monthgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
-.weekday{text-align:center;font-weight:600;font-size:.8rem}.datebox{background:white;border:1px solid var(--line);color:var(--ink);text-align:left;display:flex;flex-direction:column;align-items:start;padding:4px;min-height:62px}
-.datebox[aria-current=date]{border:2px solid var(--green)}.datebox:disabled{opacity:.55;cursor:default}
-.dayfaces{display:flex;align-items:center;flex-wrap:wrap;gap:2px;font-size:.72rem}
-.dayfaces .avatar{width:17px;height:17px;font-size:11px}
-.calendar-panel{padding:clamp(8px,2vw,24px)}dialog{border:1px solid var(--line);border-radius:12px;color:var(--ink);max-width:min(92vw,480px);max-height:80vh}dialog::backdrop{background:#102b2370}
-@media(min-width:48rem){.datebox{min-height:85px;padding:8px}.dayfaces .avatar{width:25px;height:25px;font-size:14px}}
-.workday fieldset { margin: 0 0 8px; padding: 12px; }
-.workday fieldset > button, .break-row { margin-top: 12px; }
-.break-row { align-items: end; }
-header, main, footer { width: 100%; padding: 16px; }
-p, label, #notice { overflow-wrap: anywhere; }
-form, fieldset, label, section, .grid > *, .row > * { min-width: 0; }
-.grid, .row { grid-template-columns: minmax(0, 1fr); }
-input, select { font-size: 16px; }
-button, input:not([type=checkbox]), select, .check { min-height: 44px; }
-@media (min-width: 36rem) {
-  header, main, footer { padding: 22px clamp(24px, 5vw, 60px); }
-  .row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); }
-}
-@media (min-width: 48rem) {
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-</style></head><body><header><span class="brand"><i class="mark" aria-hidden="true"></i>Common Hours</span><button id="out" class="alt" hidden>Sign out</button></header><main><div id="notice" role="status" aria-live="polite"></div><div id="view"></div></main><footer>Scheduling time zone · Manila, Philippines (UTC+8)</footer>
+.avatar.xs{--size:20px;border-width:1.5px}.avatar.sm{--size:26px}.avatar.lg{--size:76px;border-width:3px;box-shadow:0 0 0 2px var(--coral)}
+.stack{display:flex;align-items:center;min-width:0}
+.stack .avatar+.avatar{margin-left:-7px}
+.more{font-size:11px;font-weight:700;color:var(--muted);margin-left:3px}
+.roster{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.member{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:rgba(15,23,42,.45);transition:border-color .2s,background-color .2s}
+.member:hover{border-color:var(--line-strong);background:rgba(15,23,42,.65)}
+.who-text{flex:1;min-width:0;display:grid}
+.who-text small{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.badge{flex:none;font-size:11px;font-weight:750;letter-spacing:.07em;text-transform:uppercase;padding:4px 9px;border-radius:999px;background:var(--coral-soft);color:var(--coral-text)}
+.badge.teal{background:var(--teal-soft);color:var(--teal-text)}
+.group-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:16px}
+.group-head h2{font-size:24px;margin:0}
+.group-head .sub{margin:2px 0 0}
+.profile-hero{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+.profile-hero h2{margin:0}.profile-hero p{margin:0}
+
+/* Invite code */
+.codebox{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px;border-radius:14px;border:1px dashed rgba(45,212,191,.55);background:var(--teal-soft)}
+.codebox input{flex:1;min-height:40px;padding:0;border:0;background:none;box-shadow:none;font:750 clamp(19px,4.4vw,26px)/1 var(--mono);letter-spacing:.14em;color:var(--teal-text)}
+.codebox input:focus{box-shadow:none}
+
+/* Calendar */
+.monthbar{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.monthbar h2{margin:0 auto 0 0;font-size:clamp(20px,3vw,26px)}
+.legend{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;margin:0 0 14px}
+.legend i{width:10px;height:10px;border-radius:3px;background:var(--teal);box-shadow:0 0 12px var(--teal);flex:none}
+.monthgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.weekday{text-align:center;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:2px 0 4px}
+.datebox{--fill:0;position:relative;min-height:70px;padding:6px;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;gap:4px;text-align:left;border-radius:12px;border:1px solid var(--line);color:var(--text);box-shadow:none;font-weight:600;
+  background:linear-gradient(180deg,rgba(45,212,191,calc(var(--fill) * .26)),rgba(45,212,191,calc(var(--fill) * .07))),rgba(30,41,59,.6)}
+.datebox:hover{border-color:var(--teal);box-shadow:0 12px 24px -14px rgba(45,212,191,.7)}
+.datebox[aria-current=date]{border-color:var(--coral);box-shadow:0 0 0 1px var(--coral),0 12px 26px -14px rgba(255,90,54,.8)}
+.datebox:disabled{opacity:.32;cursor:default;transform:none;box-shadow:none}
+.datebox .num{display:flex;justify-content:space-between;align-items:center;font-size:13px}
+.count{font-size:10.5px;font-weight:750;color:var(--teal-text);background:var(--teal-soft);border-radius:999px;padding:1px 6px}
+.datebox .stack{flex-wrap:wrap}
+.fresh .datebox{animation:rise .45s var(--ease) both;animation-delay:calc(var(--i) * 10ms)}
+@media (max-width:420px){.datebox .stack .avatar:nth-child(n+3){display:none}.monthgrid{gap:3px}.datebox{padding:4px;border-radius:9px}}
+@media (min-width:760px){.datebox{min-height:104px;padding:10px}.datebox .num{font-size:15px}.datebox .avatar.xs{--size:24px}}
+.skeleton{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.skeleton span{height:70px;border-radius:12px;background:linear-gradient(90deg,rgba(148,163,184,.06),rgba(148,163,184,.14),rgba(148,163,184,.06));background-size:200% 100%;animation:shimmer 1.4s linear infinite}
+
+/* Events */
+.events{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.event{--accent:var(--coral);position:relative;overflow:hidden;padding:16px 16px 16px 20px;border-radius:16px;border:1px solid color-mix(in srgb,var(--accent) 38%,transparent);
+  background:linear-gradient(155deg,color-mix(in srgb,var(--accent) 22%,transparent),color-mix(in srgb,var(--accent) 5%,transparent) 70%),rgba(30,41,59,.75);transition:transform .25s var(--ease),box-shadow .25s}
+.event:hover{transform:translateY(-3px);box-shadow:0 22px 40px -24px color-mix(in srgb,var(--accent) 80%,transparent)}
+.event::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:0 4px 4px 0;background:var(--accent)}
+.event-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.group-name{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.time{font-size:13.5px;color:#cbd5e1;font-variant-numeric:tabular-nums;margin:0 0 12px}
+.people{display:flex;align-items:center;gap:10px}
+.people .stack{flex:none}
+.people .sub{font-size:12.5px;line-height:1.4}
+.status{flex:none;font-size:11px;font-weight:750;letter-spacing:.07em;text-transform:uppercase;padding:4px 9px;border-radius:999px;background:var(--coral-soft);color:var(--coral-text)}
+.status.going,.status.organizer{background:var(--teal-soft);color:var(--teal-text)}
+.status.declined{background:rgba(148,163,184,.14);color:var(--muted)}
+.item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0}
+.item p{margin:2px 0 0}
+.empty{text-align:center;padding:clamp(28px,6vw,56px) 20px}
+.empty .ic{width:44px;height:44px;color:var(--teal);margin-bottom:8px}
+
+/* Work schedule */
+.workday{padding:10px 0;border-top:1px solid var(--line)}
+.workday:first-child{border-top:0}
+.workday fieldset{margin-top:8px}
+.break-row{align-items:end;margin-top:10px}
+
+/* Chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:5px 14px 5px 6px;border-radius:999px;border:1px solid var(--line-strong);background:rgba(15,23,42,.55);font-size:14px;font-weight:550;color:var(--text);cursor:pointer;transition:border-color .2s,background-color .2s}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip:has(input:checked){border-color:var(--coral);background:var(--coral-soft)}
+.chip:has(input:focus-visible){outline:3px solid var(--teal);outline-offset:2px}
+
+/* Auth and splash */
+.auth{min-height:calc(100dvh - 150px);display:grid;place-items:center;padding:12px 0}
+.auth-panel{width:min(100%,440px)}
+.auth-logo .logo{width:68px;height:68px;border-radius:18px;box-shadow:0 18px 40px -14px rgba(255,90,54,.55)}
+.hero{font-size:clamp(34px,7vw,46px);background:linear-gradient(100deg,#fff 10%,#ffd0c2 45%,#7cf0dd);-webkit-background-clip:text;background-clip:text;color:transparent;margin-top:18px}
+.switch{display:flex;align-items:center;gap:4px;margin-top:10px;color:var(--muted);font-size:14px}
+.splash{min-height:60vh;display:grid;place-content:center;justify-items:center;gap:14px;color:var(--muted)}
+.splash .logo{width:76px;height:76px;border-radius:20px;animation:pulse 1.6s var(--ease) infinite}
+
+/* Dialogs */
+dialog{width:min(92vw,440px);max-height:82vh;padding:22px;border-radius:20px;border:1px solid var(--line-strong);background:var(--glass-strong);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:var(--text);box-shadow:0 30px 70px -20px rgba(0,0,0,.85)}
+dialog[open]{animation:pop .28s var(--ease)}
+dialog::backdrop{background:rgba(2,6,23,.62);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+dialog h2{font-size:21px}
+
+/* Motion */
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.97)}}
+@keyframes toast{from{opacity:0;transform:translate(-50%,-10px)}}
+@keyframes shimmer{to{background-position:-200% 0}}
+@keyframes pulse{50%{transform:scale(.94);opacity:.75}}
+.enter>*,.enter .events>*,.enter .grid>*{animation:rise .5s var(--ease) both}
+.enter>*:nth-child(2),.enter .events>*:nth-child(2),.enter .grid>*:nth-child(2){animation-delay:.06s}
+.enter>*:nth-child(3),.enter .events>*:nth-child(3){animation-delay:.12s}
+.enter>*:nth-child(n+4),.enter .events>*:nth-child(n+4){animation-delay:.18s}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b3a52"/><stop offset="1" stop-color="#0f172a"/></linearGradient>
+<linearGradient id="lg-coral" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a5c"/><stop offset=".55" stop-color="#ff5a36"/><stop offset="1" stop-color="#e4472b"/></linearGradient>
+<linearGradient id="lg-teal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6ef0dc"/><stop offset=".5" stop-color="#2dd4bf"/><stop offset="1" stop-color="#0f9488"/></linearGradient>
+<clipPath id="lg-top"><rect x="190" y="90" width="140" height="150"/></clipPath>
+<symbol id="logo" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="116" fill="url(#lg-bg)"/>
+<rect x="3" y="3" width="506" height="506" rx="113" fill="none" stroke="#fff" stroke-opacity=".09" stroke-width="6"/>
+<g fill="none" stroke-width="50" stroke-linecap="round" stroke-linejoin="round">
+<path d="M284.3 185.3A110 110 0 1 0 310 256H240" stroke="url(#lg-coral)"/>
+<path d="M399.7 182.4A110 110 0 1 0 399.7 329.6" stroke="url(#lg-teal)" stroke-opacity=".93"/>
+<path d="M284.3 185.3A110 110 0 1 0 310 256" stroke="url(#lg-coral)" clip-path="url(#lg-top)"/>
+<path d="M310 256H240" stroke="url(#lg-coral)"/>
+</g>
+<g transform="translate(350 262)">
+<rect x="-9" y="1" width="118" height="106" rx="26" fill="#0f172a"/>
+<rect x="0" y="10" width="100" height="88" rx="18" fill="#1e293b"/>
+<path d="M0 28a18 18 0 0 1 18-18h64a18 18 0 0 1 18 18v10H0z" fill="url(#lg-coral)"/>
+<rect x="23" y="-1" width="14" height="26" rx="7" fill="#f8fafc" stroke="#0f172a" stroke-width="5"/>
+<rect x="63" y="-1" width="14" height="26" rx="7" fill="#f8fafc" stroke="#0f172a" stroke-width="5"/>
+<rect x="14" y="50" width="18" height="14" rx="4" fill="#ff8a5c"/><rect x="41" y="50" width="18" height="14" rx="4" fill="#fde7dc"/><rect x="68" y="50" width="18" height="14" rx="4" fill="#2dd4bf"/>
+<rect x="14" y="72" width="18" height="14" rx="4" fill="#fde7dc"/><rect x="41" y="72" width="18" height="14" rx="4" fill="#2dd4bf"/><rect x="68" y="72" width="18" height="14" rx="4" fill="#ff8a5c"/>
+</g>
+</symbol></defs></svg>
+<div id="shell">
+<header class="topbar"><span class="brand"><svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><use href="#logo"/></svg>Common Hours</span><span id="who"></span><button id="out" class="ghost small" hidden>Sign out</button></header>
+<nav id="nav" aria-label="Workspace" hidden></nav>
+<main><div id="view"></div></main>
+<footer>Scheduling time zone · Manila, Philippines (UTC+8)</footer>
+</div>
+<div id="notice" role="status" aria-live="polite"></div>
+<dialog id="confirm" aria-labelledby="confirmTitle"></dialog>
 <script>
 'use strict';
-const view = document.querySelector('#view'), notice = document.querySelector('#notice'), out = document.querySelector('#out');
-// Browsers may disable storage for embedded third-party pages.
-let session;
-try { session = window.sessionStorage; } catch (_) { /* Use memory for this visit. */ }
-let token = '', state, page = 'Calendar', mode = 'login', address = '', selected = '', working = false;
-let calendarData = null, month = '';
-try { token = session?.getItem('commonHours') || ''; } catch (_) { session = null; }
-function rememberToken(value) {
-  token = value;
-  try {
-    if (value) session?.setItem('commonHours', value);
-    else session?.removeItem('commonHours');
-  } catch (_) { session = null; }
+const APP_URL='https://dtejada3.github.io/GroupScheduling/', TOKEN_KEY='commonHours';
+const $=s=>document.querySelector(s);
+const view=$('#view'), notice=$('#notice'), out=$('#out'), nav=$('#nav'), who=$('#who'), shell=$('#shell'), confirmBox=$('#confirm');
+// Embedded pages may have storage disabled. Fall back to memory for this visit.
+const stores={};
+try{stores.local=window.localStorage;}catch(_){}
+try{stores.session=window.sessionStorage;}catch(_){}
+function readToken(){
+  for(const s of [stores.local,stores.session]){try{const v=s&&s.getItem(TOKEN_KEY);if(v)return v;}catch(_){}}
+  return '';
 }
-const esc = v => String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const field = (label,name,type='text',attrs='') => '<label>'+label+'<input required type="'+type+'" name="'+name+'" '+attrs+'></label>';
-const nameField = label => field(label,'title','text','maxlength="100"');
-const emailField = () => field('Email address','email','email','autocomplete="email" value="'+esc(address)+'"');
-const pinField = () => field(mode==='verify'?'Choose a six-digit PIN':'Six-digit PIN','pin','password','pattern="[0-9]{6}" minlength="6" maxlength="6" inputmode="numeric" autocomplete="'+(mode==='verify'?'new-password':'current-password')+'"');
-const form = (action,fields,label) => '<form data-action="'+action+'">'+fields+'<button>'+label+'</button></form>';
-const button = (label,action,id='') => '<button type="button" class="alt" data-do="'+action+'" data-id="'+esc(id)+'">'+label+'</button>';
-const times = () => '<div class="row">'+field('Date','day','date')+field('From','start','time')+field('Until','end','time')+'</div>';
-const when = r => esc(r.day)+' · '+esc(r.start)+'–'+(r.endDay && r.endDay!==r.day ? esc(r.endDay)+' ' : '')+esc(r.end)+' Manila time';
-function rpc(action,data={}) {
+function remembered(){try{return !!token && stores.local?.getItem(TOKEN_KEY)===token;}catch(_){return false;}}
+// "Keep me signed in" keeps the token in localStorage; otherwise it ends with the browser session.
+function rememberToken(value,persist){
+  token=value;
+  for(const s of [stores.local,stores.session]){try{s&&s.removeItem(TOKEN_KEY);}catch(_){}}
+  if(!value)return;
+  for(const s of persist?[stores.local,stores.session]:[stores.session]){try{if(s){s.setItem(TOKEN_KEY,value);return;}}catch(_){}}
+}
+let token=readToken(), state=null, page='Calendar', shownPage='', mode='login', address='', selected='', working=false, booting=false;
+let calendarData=null, calendarFresh=false, month='', bookDay='', noticeTimer=0, pendingConfirm=null;
+
+const ICONS={
+  Calendar:'<rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
+  Schedule:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="2.6"/>',
+  Availability:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
+  Groups:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.8.7 3 2.5 3.5 5.2"/>',
+  Book:'<rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M12 12.5v5.5M9.2 15.2h5.6"/>',
+  Profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.2 4.1-6.5 8-6.5s7 2.3 8 6.5"/>',
+  prev:'<path d="M15 5l-7 7 7 7"/>', next:'<path d="M9 5l7 7-7 7"/>',
+  copy:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>'
+};
+const icon=name=>'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+ICONS[name]+'</svg>';
+const LOGO='<svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><use href="#logo"/></svg>';
+const HUES=['linear-gradient(135deg,#ffa184,#ff5a36)','linear-gradient(135deg,#7cf0dd,#14b8a6)','linear-gradient(135deg,#d4c6ff,#a78bfa)','linear-gradient(135deg,#fde68a,#f59e0b)','linear-gradient(135deg,#a5e3ff,#38bdf8)','linear-gradient(135deg,#fbc4e2,#f472b6)'];
+const ACCENTS=['#ff5a36','#2dd4bf','#a78bfa','#fbbf24','#38bdf8','#f472b6'];
+const weekdays=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function hash(s){let h=7;for(const c of String(s))h=(h*31+c.codePointAt(0))>>>0;return h;}
+
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const field=(label,name,type='text',attrs='')=>'<label>'+label+'<input required type="'+type+'" name="'+name+'" '+attrs+'></label>';
+const nameField=(label,attrs='')=>field(label,'title','text','maxlength="100" '+attrs);
+const emailField=()=>field('Email address','email','email','autocomplete="email" value="'+esc(address)+'"');
+const pinField=()=>field(mode==='verify'?'Choose a six-digit PIN':'Six-digit PIN','pin','password','pattern="[0-9]{6}" minlength="6" maxlength="6" inputmode="numeric" autocomplete="'+(mode==='verify'?'new-password':'current-password')+'"');
+const displayField=(value='')=>field('Display name','displayName','text','autocomplete="nickname" maxlength="100" value="'+esc(value)+'"');
+const form=(action,fields,label)=>'<form data-action="'+action+'">'+fields+'<button>'+label+'</button></form>';
+const button=(label,action,id='',cls='ghost')=>'<button type="button" class="'+cls+'" data-do="'+action+'" data-id="'+esc(id)+'">'+label+'</button>';
+const iconButton=(name,action,id,label)=>'<button type="button" class="ghost icon-btn" data-do="'+action+'" data-id="'+esc(id)+'" aria-label="'+label+'">'+icon(name)+'</button>';
+const card=(inner,cls='')=>'<section class="card '+cls+'">'+inner+'</section>';
+const times=(day='')=>'<div class="row">'+field('Date','day','date',day?'value="'+esc(day)+'"':'')+field('From','start','time')+field('Until','end','time')+'</div>';
+const when=r=>esc(r.day)+' · '+esc(r.start)+'–'+(r.endDay&&r.endDay!==r.day?esc(r.endDay)+' ':'')+esc(r.end)+' Manila time';
+const emptyCard=(name,title,text,label,target)=>card('<div class="empty">'+icon(name)+'<h2>'+title+'</h2><p class="sub">'+text+'</p>'+button(label,'page',target,'')+'</div>');
+
+function rpc(action,data={}){
   return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).request(action,token,data));
 }
-async function loadCalendar() {
-  calendarData=null;
-  render();
+function say(message,tone='ok'){
+  clearTimeout(noticeTimer);
+  notice.textContent=message||'';notice.dataset.tone=tone;
+  if(message&&tone==='ok')noticeTimer=setTimeout(()=>{notice.textContent='';},5000);
+}
+async function run(task){
+  if(working)return;working=true;say('Working…','busy');view.inert=nav.inert=true;out.disabled=true;
+  try{say((await task())||'');}
+  catch(e){const message=String(e.message||e).replace(/^(ScriptError: )?(Error: )?/,'');if(message.includes('Please sign in'))signOut();say(message,'error');}
+  finally{working=false;view.inert=nav.inert=false;out.disabled=false;}
+}
+async function loadCalendar(){
+  calendarData=null;render();
   if(!current())return;
   calendarData=await rpc('calendar',{group:current().id,month});
-  month=calendarData.month;
-  render();
+  month=calendarData.month;calendarFresh=true;render();calendarFresh=false;
 }
 async function reloadState(){state=await rpc('state');if(page==='Calendar')await loadCalendar();else render();}
-function signOut(){rememberToken('');state=null;mode='login';selected='';page='Calendar';month='';calendarData=null;render();}
-const displayField = (value='') => field('Display name','displayName','text','autocomplete="nickname" maxlength="100" value="'+esc(value)+'"');
-function personName(email){return state.profiles[email]?.name || email;}
-function avatar(email){
-  const name=personName(email), photo=state.profiles[email]?.photo;
-  return '<span class="avatar" aria-hidden="true">'+(photo?'<img src="'+esc(photo)+'" alt="">':esc(Array.from(name)[0].toLocaleUpperCase()))+'</span>';
+function signOut(){rememberToken('');state=null;mode='login';selected='';page='Calendar';month='';calendarData=null;bookDay='';render();}
+function personName(email){return state.profiles[email]?.name||email;}
+function avatar(email,cls=''){
+  const p=state.profiles[email]||{}, name=p.name||email;
+  return '<span class="avatar '+cls+'" style="--hue:'+HUES[hash(email)%HUES.length]+'" aria-hidden="true">'+(p.photo?'<img src="'+esc(p.photo)+'" alt="">':esc(Array.from(name)[0].toLocaleUpperCase()))+'</span>';
 }
 function memberLabel(email,group){
   const name=personName(email);
-  const duplicate=group.members.some(other=>other!==email && personName(other)===name);
+  const duplicate=group&&group.members.some(other=>other!==email&&personName(other)===name);
   return esc(name)+(duplicate?' ('+esc(email)+')':'');
 }
+function current(){return state.groups.find(g=>g.id===selected)||state.groups[0];}
+function picker(){return '<label class="picker">Group<select id="group">'+state.groups.map(g=>'<option value="'+esc(g.id)+'" '+(g===current()?'selected':'')+'>'+esc(g.title)+'</option>').join('')+'</select></label>';}
+function dateLabel(day,options){return new Date(day+'T00:00:00Z').toLocaleDateString('en-PH',{timeZone:'UTC',...options});}
+
+const PAGES={
+  Calendar:{nav:'Calendar',title:'Group calendar',lede:'See who in your group has free time each day.',render:calendar},
+  Schedule:{nav:'Schedule',title:'Your schedule',lede:'Events you organize or were invited to.',render:schedule},
+  Availability:{nav:'My hours',title:'Your availability',lede:'Work shifts and busy blocks keep bookings away from your time.',render:availability},
+  Groups:{nav:'Groups',title:'Groups',lede:'Create groups, share invite codes and manage members.',render:groups},
+  Book:{nav:'Book',title:'Book an event',lede:'Pick a time and the people you need. Everyone gets an RSVP email.',render:booking},
+  Profile:{nav:'Profile',title:'Your profile',lede:'How you appear to the people in your groups.',render:profile}
+};
+
+function render(){
+  const signed=!!state, key=signed?page:booting?'boot':'auth:'+mode;
+  out.hidden=nav.hidden=!signed;shell.classList.toggle('signed',signed);
+  who.innerHTML=signed?avatar(state.me,'sm')+'<span>'+esc(personName(state.me))+'</span>':'';
+  view.classList.toggle('enter',key!==shownPage);shownPage=key;
+  if(!signed){view.innerHTML=booting?'<div class="splash">'+LOGO+'<p>Opening your schedule…</p></div>':authView();return;}
+  nav.innerHTML=Object.keys(PAGES).map(p=>'<button type="button" data-do="page" data-id="'+p+'"'+(p===page?' aria-current="page"':'')+'>'+icon(p)+'<span>'+PAGES[p].nav+'</span></button>').join('');
+  view.innerHTML='<div class="pagehead"><h1>'+PAGES[page].title+'</h1><p class="lede">'+PAGES[page].lede+'</p></div>'+PAGES[page].render();
+}
+function authView(){
+  const verify=mode==='verify', login=mode==='login';
+  const keep='<label class="check"><input type="checkbox" name="remember">Keep me signed in on this device</label><p class="hint">Skips the PIN on your next visits until you sign out. Leave it off on shared devices.</p>';
+  return '<div class="auth"><div class="auth-panel"><div class="auth-logo">'+LOGO+'</div><h1 class="hero">'+(login?'Welcome back.':verify?'Check your inbox.':'Find time together.')+'</h1><p class="lede">'+
+    (login?'Sign in to see when your group is free.':verify?'Enter the code emailed to '+esc(address)+' and choose your PIN.':'Create an account with your email address. We will send you a verification code.')+'</p>'+
+    card(form(mode,(verify?displayField()+field('Verification code','code','text','autocomplete="one-time-code"'):emailField())+(login||verify?pinField()+keep:''),login?'Sign in':verify?'Verify and sign in':'Email verification code')+
+      '<div class="switch">'+(login?'New here?':'')+button(login?'Create an account':'Back to sign in',login?'registerMode':'loginMode','','link')+'</div>')+'</div></div>';
+}
+function calendar(){
+  const g=current();
+  if(!g)return emptyCard('Calendar','No groups yet','Create or join a group to see member availability.','Open groups','Groups');
+  const c=calendarData;
+  let html=state.groups.length>1?'<div class="toolbar">'+picker()+'</div>':'';
+  if(!c||c.group!==g.id)return html+card('<div class="skeleton" aria-hidden="true">'+'<span></span>'.repeat(35)+'</div><div class="actions">'+button('Reload calendar','refreshMonth')+'</div>');
+  const first=c.month+'-01', offset=new Date(first).getUTCDay(), total=g.members.length;
+  const cells=Object.entries(c.days).sort().map(([day,emails],i)=>{
+    const past=day<c.today, shown=emails.slice(0,4), more=emails.length-shown.length;
+    return '<button type="button" class="datebox" style="--fill:'+(past||!total?0:(emails.length/total).toFixed(2))+';--i:'+i+'" data-do="day" data-id="'+day+'" aria-label="'+dateLabel(day,{month:'long',day:'numeric'})+', '+emails.length+' of '+total+' available"'+
+      (day===c.today?' aria-current="date"':'')+(past?' disabled':'')+'><span class="num"><b>'+Number(day.slice(-2))+'</b>'+(!past&&emails.length?'<span class="count">'+emails.length+'</span>':'')+'</span><span class="stack">'+
+      shown.map(m=>avatar(m,'xs')).join('')+(more>0?'<span class="more">+'+more+'</span>':'')+'</span></button>';
+  }).join('');
+  return html+card('<div class="monthbar"><h2>'+dateLabel(first,{month:'long',year:'numeric'})+'</h2>'+iconButton('prev','month','-1','Previous month')+iconButton('next','month','1','Next month')+'</div>'+
+    '<p class="legend"><i></i>Faces show members with at least 30 free minutes, Manila time. Select a day to see names or book.</p>'+
+    '<div class="monthgrid'+(calendarFresh?' fresh':'')+'">'+weekdays.map(d=>'<span class="weekday">'+d.slice(0,3)+'</span>').join('')+'<span aria-hidden="true"></span>'.repeat(offset)+cells+'</div>')+
+    '<dialog id="dayDetail" aria-labelledby="dayTitle"></dialog>';
+}
+function schedule(){
+  const events=[...state.events].sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start));
+  if(!events.length)return emptyCard('Schedule','Nothing booked yet','Your group bookings and RSVP invitations will appear here.','Book an event','Book');
+  return '<div class="events">'+events.map(e=>{
+    const owner=e.owner===state.me, group=state.groups.find(g=>g.id===e.group), mine=e.responses[state.me], people=Object.entries(e.responses);
+    const status=owner?'Organizer':mine;
+    return '<article class="event" style="--accent:'+ACCENTS[hash(e.id)%ACCENTS.length]+'"><div class="event-top"><span class="status '+esc(status.toLowerCase())+'">'+esc(status)+'</span><span class="group-name">'+esc(group?group.title:'Former group')+'</span></div>'+
+      '<h3>'+esc(e.title)+'</h3><p class="time">'+when(e)+'</p><div class="people"><span class="stack">'+people.slice(0,5).map(([m])=>avatar(m,'sm')).join('')+'</span><span class="sub">'+people.map(([m,r])=>memberLabel(m,group)+' ('+esc(r)+')').join(', ')+'</span></div>'+
+      (owner?(e.pending.length?'<div class="actions">'+button('Retry emails','retry',e.id)+'</div>':''):'<div class="actions">'+button('Going','Going',e.id,mine==='Going'?'':'ghost')+button('Decline','Declined',e.id,mine==='Declined'?'danger':'ghost')+'</div>')+'</article>';
+  }).join('')+'</div>';
+}
+function shiftTime(label,name,value){return field(label,name,'time','value="'+esc(value)+'"');}
+function breakRow(pause={start:'',end:''}){
+  return '<div class="break-row row">'+shiftTime('Break start','breakStart',pause.start)+shiftTime('Break end','breakEnd',pause.end)+button('Remove break','removeBreak')+'</div>';
+}
+function workScheduleForm(){
+  const days=[1,2,3,4,5,6,0].map(day=>{
+    const saved=(state.workSchedule||[]).find(s=>s.day===day);
+    const shift=saved||{start:'09:00',end:'17:00',breaks:[]};
+    return '<div class="workday" data-day="'+day+'"><label class="check"><input type="checkbox" name="activeDay" '+(saved?'checked':'')+'>'+weekdays[day]+'</label><fieldset '+(saved?'':'hidden disabled')+'><legend>'+
+      weekdays[day]+' shift</legend><div class="row">'+shiftTime('Shift start','shiftStart',shift.start)+shiftTime('Shift end','shiftEnd',shift.end)+'</div><div class="breaks">'+shift.breaks.map(breakRow).join('')+
+      '</div><div class="actions">'+button('Add break','addBreak')+'</div></fieldset></div>';
+  }).join('');
+  return card('<h2>Weekly work schedule</h2><p class="sub">Select your workdays in Manila time. Shifts block bookings; breaks stay open. An earlier end time means the shift ends the next day.</p>'+form('saveWorkSchedule','<div>'+days+'</div>','Save work schedule'));
+}
+function readWorkSchedule(formElement){
+  return Array.from(formElement.querySelectorAll('.workday')).filter(day=>day.querySelector('[name=activeDay]').checked).map(day=>({
+    day:Number(day.dataset.day),
+    start:day.querySelector('[name=shiftStart]').value,
+    end:day.querySelector('[name=shiftEnd]').value,
+    breaks:Array.from(day.querySelectorAll('.break-row'),row=>({start:row.querySelector('[name=breakStart]').value,end:row.querySelector('[name=breakEnd]').value}))
+  }));
+}
+function availability(){
+  return workScheduleForm()+'<div class="grid">'+card('<h2>Add a busy block</h2>'+form('block',nameField('Private label')+times()+'<label>Repeats<select name="repeat"><option value="once">Once</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></label>','Save block'))+
+    card('<h2>Busy blocks</h2>'+(state.blocks.map(b=>'<div class="item"><div><strong>'+esc(b.title)+'</strong><p class="sub">'+when(b)+' · '+esc(b.repeat)+(b.legacyRepeat?' (first occurrence shown, repeats on the original Chicago clock)':'')+'</p></div>'+button('Remove','remove',b.id,'danger small')+'</div>').join('')||'<p class="sub">You have no busy blocks.</p>'))+'</div>';
+}
+function inviteCodePanel(g){
+  if(!g.joinCode)return '<h2>Invite code</h2><p class="sub">Create a code that anyone can use to join this group after signing in. You can replace it or turn it off at any time.</p>'+button('Create invite code','joinCode','','');
+  return '<h2>Invite code</h2><p class="sub">Share this code. People sign in, open Groups and enter it under Join a group.</p><div class="codebox"><input id="joinCodeField" readonly value="'+esc(g.joinCode)+'" aria-label="Invite code">'+
+    button(icon('copy')+'<span>Copy</span>','copyCode',g.joinCode,'ghost small')+'</div><div class="actions">'+button('New code','regenCode')+button('Turn off','clearJoinCode','','danger')+'</div>';
+}
+function groups(){
+  const g=current();
+  let html=state.groups.length>1?'<div class="toolbar">'+picker()+'</div>':'';
+  if(g){
+    const owner=g.owner===state.me, count=g.members.length;
+    html+=card('<div class="group-head"><div><h2>'+esc(g.title)+'</h2><p class="sub">'+count+' member'+(count===1?'':'s')+(owner?' · You own this group':'')+'</p></div></div>'+
+      '<ul class="roster">'+g.members.map(m=>'<li class="member">'+avatar(m)+'<span class="who-text"><b>'+memberLabel(m,g)+'</b>'+(owner?'<small>'+esc(m)+'</small>':'')+'</span>'+
+        (m===g.owner?'<span class="badge">Owner</span>':m===state.me?'<span class="badge teal">You</span>':'')+(owner&&m!==state.me?button('Remove','removeMember',m,'danger small'):'')+'</li>').join('')+'</ul>');
+    if(owner)html+='<div class="grid">'+card(inviteCodePanel(g))+card('<h2>Invite by email</h2><p class="sub">We email them a one-time code that works for 7 days.</p>'+form('invite',field('Email address','email','email','autocomplete="off"'),'Send invitation'))+'</div>'+
+      card('<h2>Rename group</h2>'+form('rename',nameField('Group name','value="'+esc(g.title)+'"'),'Rename group'));
+  }
+  return html+'<div class="grid">'+card('<h2>Join a group</h2><p class="sub">Enter an invite code from a group owner or from your email.</p>'+form('join',field('Invite code','code','text','autocomplete="off" autocapitalize="characters" spellcheck="false"'),'Join group'))+
+    card('<h2>Create a group</h2><p class="sub">You become the owner and can invite people.</p>'+form('create',nameField('Group name'),'Create group'))+'</div>';
+}
+function booking(){
+  const g=current();
+  if(!g)return emptyCard('Book','No groups yet','Create or join a group to book an event.','Open groups','Groups');
+  const others=g.members.filter(m=>m!==state.me);
+  return card((state.groups.length>1?'<div class="toolbar">'+picker()+'</div>':'<p class="sub">Group · '+esc(g.title)+'</p>')+'<form data-action="book">'+nameField('Event name')+times(bookDay)+
+    '<fieldset><legend>Who should come?</legend>'+(others.length?'<div class="chips">'+others.map(m=>'<label class="chip"><input type="checkbox" name="members" value="'+esc(m)+'">'+avatar(m,'sm')+memberLabel(m,g)+'</label>').join('')+'</div>':'<p class="sub">Invite someone to this group first.</p>')+
+    '</fieldset><div class="actions"><button>Book and email guests</button><button type="submit" class="ghost" value="check">Check availability</button></div></form>');
+}
 function profile(){
-  return '<section class="auth"><div class="person">'+avatar(state.me)+esc(personName(state.me))+'</div>'+
-    form('profile',displayField(state.profiles[state.me]?.name)+
-      '<label>Profile photo<input type="file" name="picture" accept="image/jpeg,image/png,image/webp"></label>'+
-      (state.profiles[state.me]?.photo?'<label class="check"><input type="checkbox" name="removePhoto">Remove current photo</label>':''),'Save profile')+'</section>';
+  const p=state.profiles[state.me]||{};
+  return '<div class="grid">'+card('<div class="profile-hero">'+avatar(state.me,'lg')+'<div><h2>'+esc(personName(state.me))+'</h2><p class="sub">'+esc(state.me)+'</p></div></div>'+
+    form('profile',displayField(p.name)+'<label>Profile photo<input type="file" name="picture" accept="image/jpeg,image/png,image/webp"></label>'+(p.photo?'<label class="check"><input type="checkbox" name="removePhoto">Remove current photo</label>':''),'Save profile'))+
+    card('<h2>This device</h2><p class="sub">'+(remembered()?'You stay signed in on this device until you sign out.':'You will need your PIN again after this browser session ends. Choose “Keep me signed in” when you sign in to skip it.')+'</p>'+button('Sign out','signOut','','danger'))+'</div>';
 }
 async function photoThumbnail(file){
-  if(!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>12*1024*1024)throw Error('Choose a JPEG, PNG or WebP photo under 12 MB.');
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>12*1024*1024)throw Error('Choose a JPEG, PNG or WebP photo under 12 MB.');
   const url=URL.createObjectURL(file);
   try{
     const image=new Image();image.src=url;await image.decode();
@@ -98,119 +447,37 @@ async function photoThumbnail(file){
     return canvas.toDataURL('image/jpeg',.78).split(',')[1];
   }finally{URL.revokeObjectURL(url);}
 }
-function dateLabel(day,options){return new Date(day+'T00:00:00Z').toLocaleDateString('en-PH',{timeZone:'UTC',...options});}
-function calendar(){
-  if(!current())return '<section><h2>No groups yet</h2><p>Create or join a group to see member availability.</p>'+button('Open groups','page','Groups')+'</section>';
-  let content=picker();
-  const c=calendarData;
-  if(!c || c.group!==current().id)return '<section>'+content+button('Load calendar','refreshMonth')+'</section>';
-  const first=c.month+'-01', offset=new Date(first).getUTCDay();
-  content+='<div class="monthbar">'+button('Previous','month','-1')+'<h2>'+dateLabel(first,{month:'long',year:'numeric'})+'</h2>'+button('Next','month','1')+'</div>'+
-    '<p>Each icon means that member has a free 30-minute window in Manila time. Tap a date to see names.</p><div class="monthgrid">'+
-    weekdays.map(d=>'<span class="weekday">'+d.slice(0,2)+'</span>').join('')+'<span aria-hidden="true"></span>'.repeat(offset);
-  for(const [day,emails] of Object.entries(c.days).sort()){
-    content+='<button class="datebox" data-do="day" data-id="'+day+'" aria-label="'+dateLabel(day,{month:'long',day:'numeric'})+', '+emails.length+' available" '+
-      (day===c.today?'aria-current="date" ':'')+(day<c.today?'disabled':'')+'><b>'+Number(day.slice(-2))+'</b><span class="dayfaces">'+
-      emails.map(avatar).join('')+'</span></button>';
-  }
-  return '<section class="calendar-panel">'+content+'</div></section><dialog id="dayDetail" aria-labelledby="dayTitle"></dialog>';
+function ask(title,text,label,task){
+  pendingConfirm=task;
+  confirmBox.innerHTML='<h2 id="confirmTitle">'+title+'</h2><p class="sub">'+text+'</p><div class="actions">'+button(label,'confirmYes','','danger')+button('Cancel','closeDialog')+'</div>';
+  confirmBox.showModal();
 }
-function render(){
-  out.hidden=!state;
-  if (!state){
-    const verify=mode==='verify', login=mode==='login';
-    view.innerHTML='<h1>'+(login?'Welcome back.':verify?'Check your inbox.':'Create an account.')+'</h1><section class="auth">'+
-      (verify?'<p>Enter the code emailed to '+esc(address)+' and choose your PIN.</p>':'')+
-      form(mode,(verify?displayField()+field('Verification code','code','text','autocomplete="one-time-code"'):emailField())+(login||verify?pinField():''),login?'Sign in':verify?'Verify and sign in':'Email verification code')+
-      button(login?'Create an account':'Back to sign in',login?'registerMode':'loginMode')+'</section>';return;
-  }
-  const heading={Calendar:'Group calendar',Schedule:'Your schedule',Availability:'Your availability',Groups:'Your groups',Book:'Book an event',Profile:'Your profile'};
-  const nav=Object.keys(heading).map(p=>'<button data-do="page" data-id="'+p+'" aria-current="'+(p===page?'page':'false')+'">'+p+'</button>').join('');
-  view.innerHTML='<nav aria-label="Workspace">'+nav+'</nav><h1>'+heading[page]+'</h1><p class="sub">'+esc(personName(state.me))+'</p>'+({Calendar:calendar,Schedule:schedule,Availability:availability,Groups:groups,Book:booking,Profile:profile}[page])();
+const groupTask=(action,extra={})=>async()=>{const r=await rpc(action,{group:current().id,...extra});await reloadState();return r.message||'';};
+async function copyInvite(code){
+  const text='Join "'+current().title+'" on Common Hours. Sign in at '+APP_URL+' and enter invite code '+code+' under Groups.';
+  try{await navigator.clipboard.writeText(text);return say('Invite copied. Paste it into a message.');}catch(_){}
+  const area=document.createElement('textarea');area.value=text;area.style.cssText='position:fixed;opacity:0';document.body.append(area);area.select();
+  let copied=false;try{copied=document.execCommand('copy');}catch(_){}
+  area.remove();
+  if(copied)return say('Invite copied. Paste it into a message.');
+  const f=$('#joinCodeField');f.focus();f.select();say('This browser blocked copying. The code is selected so you can copy it yourself.','error');
 }
-function schedule(){
-  const events=[...state.events].sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start));
-  return '<section><h2>Group events</h2>'+(events.length?events.map(e=>{
-    const owner=e.owner===state.me;
-    const group=state.groups.find(g=>g.id===e.group);
-    return '<article class="item"><span class="pill">'+esc(e.responses[state.me])+'</span><strong>'+esc(e.title)+'</strong><p>'+when(e)+' · '+esc(group.title)+'</p><p>'+Object.entries(e.responses).map(([m,r])=>memberLabel(m,group)+' ('+esc(r)+')').join(', ')+'</p>'+
-      (owner?(e.pending.length?button('Retry emails','retry',e.id):''):'<div class="actions">'+button('Going','Going',e.id)+button('Decline','Declined',e.id)+'</div>')+'</article>';
-  }).join(''):'<p>Your group bookings and RSVP invitations will appear here.</p>'+button('Book an event','page','Book'))+'</section>';
-}
-const weekdays = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-function shiftTime(label, name, value) {
-  return field(label, name, 'time', 'value="'+esc(value)+'"');
-}
-function breakRow(pause = {start:'', end:''}) {
-  return '<div class="break-row row">'+shiftTime('Break start','breakStart',pause.start)+
-    shiftTime('Break end','breakEnd',pause.end)+button('Remove break','removeBreak')+'</div>';
-}
-function workScheduleForm() {
-  const days = [1,2,3,4,5,6,0].map(day => {
-    const saved = (state.workSchedule || []).find(s => s.day === day);
-    const shift = saved || {start:'09:00',end:'17:00',breaks:[]};
-    return '<div class="workday" data-day="'+day+'"><label class="check"><input type="checkbox" name="activeDay" '+
-      (saved?'checked':'')+'>'+weekdays[day]+'</label><fieldset '+(saved?'':'hidden disabled')+'><legend>'+
-      weekdays[day]+' shift</legend><div class="row">'+shiftTime('Shift start','shiftStart',shift.start)+
-      shiftTime('Shift end','shiftEnd',shift.end)+'</div><div class="breaks">'+shift.breaks.map(breakRow).join('')+
-      '</div>'+button('Add break','addBreak')+'</fieldset></div>';
-  }).join('');
-  return '<section><h2>Weekly work schedule</h2><p>Select your workdays in Manila time. Shifts block bookings. Breaks are available. An earlier end time means the shift ends the next day.</p>'+
-    form('saveWorkSchedule',days,'Save work schedule')+'</section>';
-}
-function readWorkSchedule(formElement) {
-  return Array.from(formElement.querySelectorAll('.workday')).filter(day => day.querySelector('[name=activeDay]').checked)
-    .map(day => ({
-      day:Number(day.dataset.day),
-      start:day.querySelector('[name=shiftStart]').value,
-      end:day.querySelector('[name=shiftEnd]').value,
-      breaks:Array.from(day.querySelectorAll('.break-row'), row => ({
-        start:row.querySelector('[name=breakStart]').value,
-        end:row.querySelector('[name=breakEnd]').value
-      }))
-    }));
-}
-function availability(){
-  return workScheduleForm()+'<div class="grid"><section><h2>Add a busy block</h2>'+form('block',nameField('Private label')+times()+'<label>Repeats<select name="repeat"><option value="once">Once</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></label>','Save block')+'</section><section><h2>Busy blocks</h2>'+
-    (state.blocks.map(b=>'<div class="item"><strong>'+esc(b.title)+'</strong><p>'+when(b)+' · '+esc(b.repeat)+(b.legacyRepeat?' (first occurrence shown, repeats on the original Chicago clock)':'')+'</p>'+button('Remove block','remove',b.id)+'</div>').join('')||'<p>You have no busy blocks.</p>')+'</section></div>';
-}
-function current(){return state.groups.find(g=>g.id===selected)||state.groups[0];}
-function picker(){return '<label>Group<select id="group">'+state.groups.map(g=>'<option value="'+esc(g.id)+'" '+(g===current()?'selected':'')+'>'+esc(g.title)+'</option>').join('')+'</select></label>';}
-function groups(){
-  const g=current();
-  return '<div class="grid"><section><h2>Create a group</h2>'+form('create',nameField('Group name'),'Create group')+'</section><section><h2>Join a group</h2>'+form('join',field('Emailed invite code','code'),'Join group')+'</section></div>'+
-    (g?'<section>'+picker()+'<h2 style="margin-top:20px">Members</h2><p>'+g.members.map(m=>memberLabel(m,g)).join(', ')+'</p>'+(g.owner===state.me?'<div class="grid">'+form('invite',field('Invite by email','email','email'),'Send invitation')+form('rename',nameField('New group name'),'Rename group')+'</div>':'')+'</section>':'');
-}
-function booking(){
-  const g=current();
-  if(!g)return '<section><p>Create or join a group to book an event.</p>'+button('Open groups','page','Groups')+'</section>';
-  return '<section>'+picker()+form('book',nameField('Event name')+times()+'<fieldset><legend>Invite members</legend>'+
-    (g.members.filter(m=>m!==state.me).map(m=>'<label class="check"><input type="checkbox" name="members" value="'+esc(m)+'">'+avatar(m)+memberLabel(m,g)+'</label>').join('')||'<p>Invite someone to this group first.</p>')+'</fieldset><button type="submit" class="alt" value="check">Check availability</button>','Book and email guests')+'</section>';
-}
-async function run(task){
-  if(working)return;working=true;notice.textContent='Working…';view.inert=true;out.disabled=true;
-  try{notice.textContent=(await task())||'';}
-  catch(e){const message=String(e.message||e).replace(/^(ScriptError: )?(Error: )?/,'');if(message.includes('Please sign in'))signOut();notice.textContent=message;}
-  finally{working=false;view.inert=false;out.disabled=false;}
-}
+function doSignOut(){run(async()=>{await rpc('logout');signOut();return 'Signed out.';});}
+
 view.addEventListener('change',e=>{
-  notice.textContent='';
-  if(e.target.name==='activeDay'){
-    const fields=e.target.closest('.workday').querySelector('fieldset');
-    fields.hidden=fields.disabled=!e.target.checked;
-  }
+  if(e.target.name==='activeDay'){const fields=e.target.closest('.workday').querySelector('fieldset');fields.hidden=fields.disabled=!e.target.checked;}
   if(e.target.id==='group'){selected=e.target.value;if(page==='Calendar')run(loadCalendar);else render();}
 });
 view.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target, data=new FormData(f), input=Object.fromEntries(data);
   const action=e.submitter?.value==='check'?'check':f.dataset.action;
+  if(action==='login'||action==='verify')input.remember=data.has('remember');
   if(action==='saveWorkSchedule')input.shifts=readWorkSchedule(f);
   if(action==='book'||action==='check')input.members=data.getAll('members');
-  if(state && current())input.group=current().id;
+  if(state&&current())input.group=current().id;
   run(async()=>{
     if(action==='profile'){
-      const file=data.get('picture');
-      delete input.picture;
+      const file=data.get('picture');delete input.picture;
       input.removePhoto=data.has('removePhoto');
       if(file?.size)input.photo=await photoThumbnail(file);
     }
@@ -218,38 +485,42 @@ view.addEventListener('submit',e=>{
     const result=await rpc(action,input);
     if(action==='register'){address=input.email;mode='verify';render();return 'If registration is available, check your email.';}
     if(action==='check')return result.message;
-    if(result.token)rememberToken(result.token);
-    if(action==='book')page='Schedule';
-    await reloadState();return result.message||({invite:'Invitation emailed.',block:'Busy block saved.',join:'Group joined.',create:'Group created.',rename:'Group renamed.'}[action]||'');
+    if(result.token)rememberToken(result.token,result.remember);
+    if(result.group)selected=result.group;
+    if(action==='book'){page='Schedule';bookDay='';}
+    await reloadState();
+    return result.message||({invite:'Invitation emailed.',block:'Busy block saved.',rename:'Group renamed.'}[action]||'');
   });
 });
-view.addEventListener('click',e=>{
+document.addEventListener('click',e=>{
   const b=e.target.closest('[data-do]');if(!b)return;
-  const action=b.dataset.do,id=b.dataset.id;notice.textContent='';
-  if(action==='addBreak'){
-    const breaks=b.closest('fieldset').querySelector('.breaks');
-    breaks.insertAdjacentHTML('beforeend',breakRow());
-    breaks.lastElementChild.querySelector('input').focus();
-    return;
-  }
+  const action=b.dataset.do,id=b.dataset.id;
+  if(notice.dataset.tone!=='busy')say('');
+  if(action==='addBreak'){const breaks=b.closest('fieldset').querySelector('.breaks');breaks.insertAdjacentHTML('beforeend',breakRow());breaks.lastElementChild.querySelector('input').focus();return;}
   if(action==='removeBreak'){b.closest('.break-row').remove();return;}
   if(action==='day'){
-    const dialog=document.querySelector('#dayDetail'), emails=calendarData.days[id];
-    dialog.innerHTML='<h2 id="dayTitle">'+dateLabel(id,{weekday:'long',month:'long',day:'numeric'})+'</h2>'+
-      (emails.length?emails.map(m=>'<p class="person">'+avatar(m)+memberLabel(m,current())+'</p>').join(''):'<p>No members have a free 30-minute window.</p>')+
-      button('Close','closeDay');
+    const dialog=$('#dayDetail'), emails=calendarData.days[id], g=current();
+    dialog.innerHTML='<h2 id="dayTitle">'+dateLabel(id,{weekday:'long',month:'long',day:'numeric'})+'</h2><p class="sub">'+emails.length+' of '+g.members.length+' members have at least 30 free minutes.</p>'+
+      (emails.length?'<ul class="roster">'+emails.map(m=>'<li class="member">'+avatar(m,'sm')+'<span class="who-text"><b>'+memberLabel(m,g)+'</b></span></li>').join('')+'</ul>':'')+
+      '<div class="actions">'+button('Book on this day','bookDay',id,'')+button('Close','closeDialog')+'</div>';
     dialog.showModal();return;
   }
-  if(action==='closeDay'){b.closest('dialog').close();return;}
-  if(action==='month'){
-    const date=new Date(month+'-01T00:00:00Z');date.setUTCMonth(date.getUTCMonth()+Number(id));
-    month=date.toISOString().slice(0,7);run(loadCalendar);return;
-  }
+  if(action==='closeDialog'){pendingConfirm=null;b.closest('dialog').close();return;}
+  if(action==='confirmYes'){const task=pendingConfirm;pendingConfirm=null;confirmBox.close();if(task)run(task);return;}
+  if(action==='bookDay'){bookDay=id;page='Book';render();return;}
+  if(action==='month'){const date=new Date(month+'-01T00:00:00Z');date.setUTCMonth(date.getUTCMonth()+Number(id));month=date.toISOString().slice(0,7);run(loadCalendar);return;}
   if(action==='refreshMonth'){run(loadCalendar);return;}
-  if(action==='page'){page=id;if(page==='Calendar')run(loadCalendar);else render();return;}
+  if(action==='page'){page=id;bookDay='';if(page==='Calendar')run(loadCalendar);else render();window.scrollTo({top:0});return;}
   if(action.endsWith('Mode')){mode=action==='loginMode'?'login':'register';render();return;}
+  if(action==='copyCode'){copyInvite(id);return;}
+  if(action==='joinCode'){run(groupTask('joinCode'));return;}
+  if(action==='regenCode'){ask('Replace the invite code?','The current code stops working right away. People who already joined stay in the group.','Replace code',groupTask('joinCode'));return;}
+  if(action==='clearJoinCode'){ask('Turn off the invite code?','Nobody can join with the current code. You can create a new one later.','Turn off',groupTask('clearJoinCode'));return;}
+  if(action==='removeMember'){ask('Remove '+esc(personName(id))+'?','They lose access to '+esc(current().title)+' and its calendar. Events they were already invited to stay on their schedule.','Remove member',groupTask('removeMember',{email:id}));return;}
+  if(action==='signOut'){doSignOut();return;}
   run(async()=>{const response=['Going','Declined'].includes(action)?await rpc('rsvp',{id,answer:action}):await rpc(action,{id});await reloadState();return response.message||'Schedule updated.';});
 });
-out.onclick=()=>run(async()=>{await rpc('logout');signOut();return 'Signed out.';});
-if(token)run(reloadState);else render();
+notice.addEventListener('click',()=>{if(notice.dataset.tone!=='busy')say('');});
+out.onclick=doSignOut;
+if(token){booting=true;render();run(reloadState).finally(()=>{booting=false;if(!state)render();});}else render();
 </script></body></html>

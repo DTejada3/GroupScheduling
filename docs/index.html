@@ -2,15 +2,94 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Common Hours · Group Scheduling</title>
+  <meta name="description" content="See when your group is free and book time together.">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="color-scheme" content="dark">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Common Hours">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <style>
-    html, body { margin: 0; height: 100%; }
-    iframe { display: block; width: 100%; height: 100%; height: 100dvh; border: 0; }
+    html, body { margin: 0; height: 100%; background: #0f172a; color: #e2e8f0; font: 15px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; }
+    body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+    iframe { flex: 1; display: block; width: 100%; min-height: 0; border: 0; }
+    [hidden] { display: none !important; }
+    .bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top)); background: #1e293b; border-bottom: 1px solid rgba(148, 163, 184, .2); }
+    .bar img { width: 36px; height: 36px; flex: none; }
+    .bar p { margin: 0; flex: 1; min-width: 0; }
+    .bar span { color: #94a3b8; font-size: 14px; }
+    .bar button { font: inherit; font-weight: 650; min-height: 40px; padding: 8px 14px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; }
+    .bar button:focus-visible { outline: 3px solid #2dd4bf; outline-offset: 2px; }
+    .install { background: #ff5a36; color: #0f172a; }
+    .dismiss { background: transparent; color: #e2e8f0; border-color: rgba(148, 163, 184, .35) !important; }
+    .offline { background: #3a1c16; border-color: rgba(255, 90, 54, .4); }
   </style>
 </head>
 <body>
-  <iframe title="Common Hours group scheduling"
+  <div class="bar" id="installBar" hidden>
+    <img src="icons/icon-192.png" alt="">
+    <p><strong>Install Common Hours</strong><br><span id="installText">Open it from your home screen, dock or Start menu like any other app.</span></p>
+    <button class="install" id="installButton" type="button">Install</button>
+    <button class="dismiss" id="dismissButton" type="button">Not now</button>
+  </div>
+  <div class="bar offline" id="offlineBar" role="status" hidden>
+    <p>You are offline. Common Hours needs a connection to load your schedule.</p>
+  </div>
+  <iframe id="app" title="Common Hours group scheduling" allow="clipboard-write"
     src="https://script.google.com/macros/s/AKfycbxw_zezEEaFxkS2c43rGPZXrzAowoQvgDBtZuaEb-1_CknWRScBaEjW_uW1jsa749EjSA/exec"></iframe>
+  <script>
+    'use strict';
+    if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
+
+    const installBar = document.getElementById('installBar');
+    const installButton = document.getElementById('installButton');
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const DISMISS_KEY = 'installDismissedAt';
+    const dismissed = () => { try { return Date.now() - Number(localStorage.getItem(DISMISS_KEY) || 0) < 14 * 864e5; } catch (_) { return false; } };
+    let prompt = null;
+
+    // Chrome, Edge and Android offer a real install prompt.
+    addEventListener('beforeinstallprompt', event => {
+      event.preventDefault();
+      prompt = event;
+      if (!dismissed()) installBar.hidden = false;
+    });
+    installButton.addEventListener('click', async () => {
+      if (!prompt) return;
+      prompt.prompt();
+      await prompt.userChoice;
+      prompt = null;
+      installBar.hidden = true;
+    });
+    document.getElementById('dismissButton').addEventListener('click', () => {
+      installBar.hidden = true;
+      try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (_) {}
+    });
+    addEventListener('appinstalled', () => { installBar.hidden = true; });
+
+    // Safari on iPhone and iPad installs through the Share menu instead.
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios && !standalone && !dismissed()) {
+      document.getElementById('installText').textContent = 'Tap Share, then “Add to Home Screen”.';
+      installButton.hidden = true;
+      installBar.hidden = false;
+    }
+
+    // Reload the app frame when the connection returns.
+    const offlineBar = document.getElementById('offlineBar');
+    let wasOffline = !navigator.onLine;
+    offlineBar.hidden = navigator.onLine;
+    addEventListener('offline', () => { wasOffline = true; offlineBar.hidden = false; });
+    addEventListener('online', () => {
+      offlineBar.hidden = true;
+      if (wasOffline) { const frame = document.getElementById('app'); frame.src = frame.src; wasOffline = false; }
+    });
+  </script>
 </body>
 </html>

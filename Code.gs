@@ -2,10 +2,16 @@ const ZONE = 'Asia/Manila';
 const LEGACY_ZONE = 'America/Chicago';
 const APP_URL = 'https://dtejada3.github.io/GroupScheduling/';
 const HOUR = 3600000;
+const SHORT_SESSION = 24 * HOUR;
+const LONG_SESSION = 30 * 24 * HOUR;
+const MAX_SESSIONS = 10;
+// Crockford base32: no I, L, O or U, so codes survive being read aloud or retyped.
+const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index').setTitle('Common Hours')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, viewport-fit=cover')
+    .setFaviconUrl(APP_URL + 'icons/icon-192.png')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
@@ -119,12 +125,68 @@ function authenticate_(db, action, input) {
     db.save(user);
     throw new Error(error);
   }
-  const token = secret_();
   if (action === 'verify') user.displayName = title_(input.displayName);
   ensureUserFolder_(user);
-  Object.assign(user, {pin, code:null, failures:0, session:digest_(token), expires:now + 24 * HOUR});
+  Object.assign(user, {pin, code:null, failures:0});
+  const token = startSession_(user, input.remember === true, now);
   db.save(user);
-  return {token};
+  return {token, remember:input.remember === true};
+}
+
+// Each device gets its own session, so signing out on one leaves the others signed in.
+// Only a digest of each token is stored. Remembered sessions last 30 days and renew on use.
+function startSession_(user, remember, now) {
+  const token = secret_();
+  const sessions = (user.sessions || []).filter(s => s.expires > now);
+  sessions.push({key:digest_(token), expires:now + (remember ? LONG_SESSION : SHORT_SESSION), remember});
+  user.sessions = sessions.slice(-MAX_SESSIONS);
+  delete user.session;
+  delete user.expires;
+  return token;
+}
+
+function sessionUser_(db, token, now) {
+  require_(typeof token === 'string' && token.length === 64, 'Please sign in.');
+  const key = digest_(token);
+  for (const r of db.rows) {
+    if (r.type !== 'user') continue;
+    const session = (r.sessions || []).find(s => s.key === key && s.expires > now);
+    if (session) return {user:r, session};
+    if (r.session === key && r.expires > now) return {user:r, session:null};
+  }
+  throw new Error('Please sign in.');
+}
+
+function endSession_(user, session) {
+  if (session) user.sessions = (user.sessions || []).filter(s => s !== session);
+  else user.session = '';
+}
+
+function renewSession_(user, session, now) {
+  if (!session || !session.remember || session.expires - now > LONG_SESSION / 2) return false;
+  session.expires = now + LONG_SESSION;
+  user.sessions = user.sessions.filter(s => s.expires > now);
+  return true;
+}
+
+function joinCode_(groups) {
+  for (;;) {
+    const bytes = Utilities.computeHmacSha256Signature(secret_(), secret_());
+    let code = '';
+    for (let i = 0; i < 12; i++) code += CODE_ALPHABET[bytes[i] & 31];
+    code = code.replace(/(.{4})(?=.)/g, '$1-');
+    if (!groups.some(g => g.joinCode === code)) return code;
+  }
+}
+
+function normalizeCode_(raw) {
+  return String(raw || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+}
+
+// Group join codes are visible only to the group owner.
+function groupView_(group, me) {
+  const {row, joinCode, ...rest} = group;
+  return group.owner === me ? {...rest, joinCode:joinCode || ''} : rest;
 }
 
 function interval_(input) {
@@ -356,10 +418,8 @@ function request(action, token, input) {
     const db = database_();
     input = input || {};
     if (['register','verify','login'].includes(action)) return authenticate_(db, action, input);
-    require_(typeof token === 'string' && token.length === 64, 'Please sign in.');
-    const key = digest_(token);
-    const user = db.rows.find(r => r.type === 'user' && r.session === key && r.expires > Date.now());
-    require_(user, 'Please sign in.');
+    const now = Date.now();
+    const {user, session} = sessionUser_(db, token, now);
     const me = user.email;
     const groups = db.rows.filter(r => r.type === 'group' && r.members.includes(me));
     const blocks = db.rows.filter(r => r.type === 'block' && r.email === me);
@@ -367,26 +427,49 @@ function request(action, token, input) {
     const group = groups.find(r => r.id === input.group);
     const event = events.find(r => r.id === input.id);
     if (action === 'state') {
-      if (!user.folderId) { ensureUserFolder_(user); db.save(user); }
-      return {me, groups, profiles:profileDirectory_(db.rows,groups,me), workSchedule:user.workSchedule || [], blocks:blocks.map(manilaView_), events:events.map(manilaView_)};
+      let changed = renewSession_(user, session, now);
+      if (!user.folderId) { ensureUserFolder_(user); changed = true; }
+      if (changed) db.save(user);
+      return {me, groups:groups.map(g => groupView_(g, me)), profiles:profileDirectory_(db.rows,groups,me),
+        workSchedule:user.workSchedule || [], blocks:blocks.map(manilaView_), events:events.map(manilaView_)};
     }
     if (action === 'calendar') {
       require_(group, 'Choose one of your groups.');
       return groupCalendar_(db.rows,group,input.month,new Date());
     }
     if (action === 'profile') { saveProfile_(db,user,input); return {message:'Profile saved.'}; }
-    if (action === 'logout') { user.session = ''; db.save(user); return {}; }
+    if (action === 'logout') { endSession_(user, session); db.save(user); return {}; }
     if (action === 'saveWorkSchedule') {
       user.workSchedule = workSchedule_(input.shifts);
       db.save(user);
       return {message:'Weekly work schedule saved.'};
     }
     if (action === 'create') {
-      db.save({type:'group', id:secret_(), title:title_(input.title), owner:me, members:[me]});
-    } else if (action === 'rename' || action === 'invite') {
+      const created = db.save({type:'group', id:secret_(), title:title_(input.title), owner:me, members:[me]});
+      return {message:'Group created.', group:created.id};
+    } else if (['rename','invite','joinCode','clearJoinCode','removeMember'].includes(action)) {
       require_(group && group.owner === me, 'Only the group owner can do that.');
       if (action === 'rename') { group.title = title_(input.title); db.save(group); }
-      else {
+      else if (action === 'joinCode') {
+        const fresh = !group.joinCode;
+        group.joinCode = joinCode_(db.rows.filter(r => r.type === 'group'));
+        db.save(group);
+        return {message:fresh ? 'Invite code created.' : 'New invite code created. The old code no longer works.'};
+      } else if (action === 'clearJoinCode') {
+        group.joinCode = '';
+        db.save(group);
+        return {message:'Invite code turned off.'};
+      } else if (action === 'removeMember') {
+        const email = email_(input.email);
+        require_(email !== me, 'The owner cannot be removed.');
+        require_(group.members.includes(email), 'That person is not a member.');
+        group.members = group.members.filter(m => m !== email);
+        db.save(group);
+        // An unused emailed invitation would let the removed member rejoin.
+        db.rows.filter(r => r.type === 'invite' && r.group === group.id && r.email === email && r.code)
+          .forEach(r => { r.code = ''; db.save(r); });
+        return {message:'Member removed.'};
+      } else {
         const email = email_(input.email);
         require_(!group.members.includes(email), 'Already a member.');
         const old = db.rows.find(r => r.type === 'invite' && r.group === group.id && r.email === email);
@@ -397,12 +480,24 @@ function request(action, token, input) {
           me + ' invited you to ' + group.title + '. Sign in with this email and enter this code under Groups within 7 days.\n\n' + code + '\n\n' + APP_URL);
       }
     } else if (action === 'join') {
-      const code = digest_(String(input.code).trim());
-      const invite = db.rows.find(r => r.type === 'invite' && r.email === me && r.code === code && r.sent > Date.now()-168*HOUR);
-      require_(invite, 'This invite is invalid or expired for your email.');
-      const target = db.rows.find(r => r.type === 'group' && r.id === invite.group);
-      if (!target.members.includes(me)) { target.members.push(me); db.save(target); }
-      invite.code = ''; db.save(invite);
+      require_(!(user.joinLocked > now), 'Too many invalid codes. Try again in 15 minutes.');
+      const raw = String(input.code || '').trim();
+      const short = normalizeCode_(raw);
+      const code = digest_(raw);
+      const invite = db.rows.find(r => r.type === 'invite' && r.email === me && r.code === code && r.sent > now-168*HOUR);
+      const target = invite ? db.rows.find(r => r.type === 'group' && r.id === invite.group)
+        : short.length === 12 && db.rows.find(r => r.type === 'group' && r.joinCode && normalizeCode_(r.joinCode) === short);
+      if (!target) {
+        user.joinFailures = (user.joinFailures || 0) + 1;
+        if (user.joinFailures >= 10) { user.joinLocked = now + HOUR / 4; user.joinFailures = 0; }
+        db.save(user);
+        throw new Error('This invite code is invalid or expired.');
+      }
+      const already = target.members.includes(me);
+      if (!already) { target.members.push(me); db.save(target); }
+      if (invite) { invite.code = ''; db.save(invite); }
+      if (user.joinFailures) { user.joinFailures = 0; db.save(user); }
+      return {message:already ? 'You are already in ' + target.title + '.' : 'You joined ' + target.title + '.', group:target.id};
     } else if (action === 'block') {
       const slot = interval_(input);
       require_(['once','daily','weekly'].includes(input.repeat), 'Choose a repeat option.');
