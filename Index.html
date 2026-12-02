@@ -3,6 +3,9 @@
 <style>
 :root{color-scheme:light;--ink:#153f36;--paper:#faf9f3;--line:#d6daca;--green:#1f5847;--lime:#d9ed9f}*{box-sizing:border-box}body{margin:0;background:var(--paper);font:16px/1.5 "Segoe UI",Arial,sans-serif;color:var(--ink)}header,main,footer{max-width:1024px;margin:auto;padding:22px clamp(18px,5vw,60px)}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:12px}.brand{font: bold 24px Georgia,serif;letter-spacing:-1px}.mark{display:inline-block;vertical-align:-3px;margin-right:10px;width:21px;height:21px;border:5px solid var(--green);border-radius:50%;box-shadow:inset -4px 0 var(--lime)}main{min-height:75vh}h1,h2{font-family:Georgia,serif;font-weight:500;letter-spacing:-.04em;line-height:1.1}h1{font-size:clamp(40px,7vw,76px);margin:32px 0 18px}h2{font-size:29px;margin:0 0 16px}p{margin:8px 0 18px}button,input,select{font:inherit}button{background:var(--green);color:white;border:1px solid transparent;border-radius:7px;padding:9px 15px;cursor:pointer}button.alt,nav button{background:transparent;border-color:var(--line);color:var(--ink)}button:disabled{opacity:.55;cursor:wait}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #528bae;outline-offset:2px}nav,.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 22px}nav button[aria-current=page]{background:var(--lime);border-color:var(--lime)}section,.card{background:white;border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,32px);margin:16px 0}.auth{max-width:500px}.sub{color:#52695f}form{display:grid;gap:12px;margin:14px 0}label{display:grid;gap:4px;font-weight:600;font-size:14px}input,select{min-width:0;width:100%;background:#fff;border:1px solid #a8b5aa;border-radius:6px;padding:10px;color:var(--ink)}input[type=checkbox]{width:auto;accent-color:var(--green)}.check{display:flex;align-items:center;gap:8px}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}.grid section{margin:0}form button{justify-self:start}.item{padding:16px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.item strong{font-size:19px}.pill{font-size:13px;background:var(--lime);padding:3px 9px;border-radius:12px;display:inline-block;margin-right:8px}fieldset{border:1px solid var(--line);border-radius:6px}#notice:empty{display:none}#notice{padding:12px 16px;background:#eef0da;border-radius:7px;position:sticky;top:6px;z-index:1}footer{font-size:14px;color:#52695f;border-top:1px solid var(--line)}[hidden]{display:none!important}@media(max-width:520px){header,main{padding:16px}nav{gap:4px}nav button{padding:8px 11px}}
 /* Start with a single column so the form also fits a narrow embedded viewport. */
+.workday fieldset { margin: 0 0 8px; padding: 12px; }
+.workday fieldset > button, .break-row { margin-top: 12px; }
+.break-row { align-items: end; }
 header, main, footer { width: 100%; padding: 16px; }
 p, label, #notice { overflow-wrap: anywhere; }
 form, fieldset, label, section, .grid > *, .row > * { min-width: 0; }
@@ -68,8 +71,41 @@ function schedule(){
       (owner?(e.pending.length?button('Retry emails','retry',e.id):''):'<div class="actions">'+button('Going','Going',e.id)+button('Decline','Declined',e.id)+'</div>')+'</article>';
   }).join(''):'<p>Your group bookings and RSVP invitations will appear here.</p>'+button('Book an event','page','Book'))+'</section>';
 }
+const weekdays = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function shiftTime(label, name, value) {
+  return field(label, name, 'time', 'value="'+esc(value)+'"');
+}
+function breakRow(pause = {start:'', end:''}) {
+  return '<div class="break-row row">'+shiftTime('Break start','breakStart',pause.start)+
+    shiftTime('Break end','breakEnd',pause.end)+button('Remove break','removeBreak')+'</div>';
+}
+function workScheduleForm() {
+  const days = [1,2,3,4,5,6,0].map(day => {
+    const saved = (state.workSchedule || []).find(s => s.day === day);
+    const shift = saved || {start:'09:00',end:'17:00',breaks:[]};
+    return '<div class="workday" data-day="'+day+'"><label class="check"><input type="checkbox" name="activeDay" '+
+      (saved?'checked':'')+'>'+weekdays[day]+'</label><fieldset '+(saved?'':'hidden disabled')+'><legend>'+
+      weekdays[day]+' shift</legend><div class="row">'+shiftTime('Shift start','shiftStart',shift.start)+
+      shiftTime('Shift end','shiftEnd',shift.end)+'</div><div class="breaks">'+shift.breaks.map(breakRow).join('')+
+      '</div>'+button('Add break','addBreak')+'</fieldset></div>';
+  }).join('');
+  return '<section><h2>Weekly work schedule</h2><p>Select your workdays in Manila time. Shifts block bookings. Breaks are available. An earlier end time means the shift ends the next day.</p>'+
+    form('saveWorkSchedule',days,'Save work schedule')+'</section>';
+}
+function readWorkSchedule(formElement) {
+  return Array.from(formElement.querySelectorAll('.workday')).filter(day => day.querySelector('[name=activeDay]').checked)
+    .map(day => ({
+      day:Number(day.dataset.day),
+      start:day.querySelector('[name=shiftStart]').value,
+      end:day.querySelector('[name=shiftEnd]').value,
+      breaks:Array.from(day.querySelectorAll('.break-row'), row => ({
+        start:row.querySelector('[name=breakStart]').value,
+        end:row.querySelector('[name=breakEnd]').value
+      }))
+    }));
+}
 function availability(){
-  return '<div class="grid"><section><h2>Add a busy block</h2>'+form('block',nameField('Private label')+times()+'<label>Repeats<select name="repeat"><option value="once">Once</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></label>','Save block')+'</section><section><h2>Busy blocks</h2>'+
+  return workScheduleForm()+'<div class="grid"><section><h2>Add a busy block</h2>'+form('block',nameField('Private label')+times()+'<label>Repeats<select name="repeat"><option value="once">Once</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></label>','Save block')+'</section><section><h2>Busy blocks</h2>'+
     (state.blocks.map(b=>'<div class="item"><strong>'+esc(b.title)+'</strong><p>'+when(b)+' · '+esc(b.repeat)+(b.legacyRepeat?' (first occurrence shown, repeats on the original Chicago clock)':'')+'</p>'+button('Remove block','remove',b.id)+'</div>').join('')||'<p>You have no busy blocks.</p>')+'</section></div>';
 }
 function current(){return state.groups.find(g=>g.id===selected)||state.groups[0];}
@@ -91,10 +127,18 @@ async function run(task){
   catch(e){const message=String(e.message||e).replace(/^(ScriptError: )?(Error: )?/,'');if(message.includes('Please sign in'))signOut();notice.textContent=message;}
   finally{working=false;view.inert=false;out.disabled=false;}
 }
-view.addEventListener('change',e=>{if(e.target.id==='group'){selected=e.target.value;notice.textContent='';render();}else notice.textContent='';});
+view.addEventListener('change',e=>{
+  notice.textContent='';
+  if(e.target.name==='activeDay'){
+    const fields=e.target.closest('.workday').querySelector('fieldset');
+    fields.hidden=fields.disabled=!e.target.checked;
+  }
+  if(e.target.id==='group'){selected=e.target.value;render();}
+});
 view.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target, data=new FormData(f), input=Object.fromEntries(data);
   const action=e.submitter?.value==='check'?'check':f.dataset.action;
+  if(action==='saveWorkSchedule')input.shifts=readWorkSchedule(f);
   if(action==='book'||action==='check')input.members=data.getAll('members');
   if(state && current())input.group=current().id;
   run(async()=>{
@@ -110,6 +154,13 @@ view.addEventListener('submit',e=>{
 view.addEventListener('click',e=>{
   const b=e.target.closest('[data-do]');if(!b)return;
   const action=b.dataset.do,id=b.dataset.id;notice.textContent='';
+  if(action==='addBreak'){
+    const breaks=b.closest('fieldset').querySelector('.breaks');
+    breaks.insertAdjacentHTML('beforeend',breakRow());
+    breaks.lastElementChild.querySelector('input').focus();
+    return;
+  }
+  if(action==='removeBreak'){b.closest('.break-row').remove();return;}
   if(action==='page'){page=id;render();return;}
   if(action.endsWith('Mode')){mode=action==='loginMode'?'login':'register';render();return;}
   run(async()=>{const response=['Going','Declined'].includes(action)?await rpc('rsvp',{id,answer:action}):await rpc(action,{id});await reloadState();return response.message||'Schedule updated.';});

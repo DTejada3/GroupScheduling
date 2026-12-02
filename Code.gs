@@ -172,10 +172,68 @@ function manilaView_(record) {
     start:format(start,'HH:mm'), end:format(end,'HH:mm'), legacyRepeat:record.repeat && record.repeat !== 'once' || false};
 }
 
+function clockMinutes_(time) {
+  require_(typeof time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time), 'Enter a valid start and end time.');
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+}
+
+// Minutes from midnight on the day a shift starts. Overnight times can exceed 1440.
+function shiftSegments_(shift) {
+  const start = clockMinutes_(shift.start);
+  const endMinute = clockMinutes_(shift.end);
+  require_(endMinute !== start, 'Shift start and end must differ.');
+  const end = endMinute + (endMinute < start ? 1440 : 0);
+  const onShiftDay = time => {
+    const minute = clockMinutes_(time);
+    return minute + (minute < start && endMinute < start ? 1440 : 0);
+  };
+  const breaks = shift.breaks.map(b => [onShiftDay(b.start), onShiftDay(b.end)])
+    .sort((a, b) => a[0] - b[0]);
+  const busy = [];
+  let cursor = start;
+  for (const [from, to] of breaks) {
+    require_(from >= cursor && from < to && to <= end, 'Breaks must be inside the shift and cannot overlap.');
+    if (cursor < from) busy.push([cursor, from]);
+    cursor = to;
+  }
+  if (cursor < end) busy.push([cursor, end]);
+  return busy;
+}
+
+function workSchedule_(input) {
+  require_(Array.isArray(input) && input.length <= 7, 'Choose up to seven workdays.');
+  const days = new Set();
+  return input.map(shift => {
+    require_(shift && Number.isInteger(shift.day) && shift.day >= 0 && shift.day < 7 && !days.has(shift.day), 'Choose each workday once.');
+    days.add(shift.day);
+    require_(Array.isArray(shift.breaks) && shift.breaks.length <= 24, 'Use up to 24 breaks per shift.');
+    const breaks = shift.breaks.map(b => ({start:b && b.start, end:b && b.end}));
+    const clean = {day:shift.day, start:shift.start, end:shift.end, breaks};
+    shiftSegments_(clean);
+    return clean;
+  });
+}
+
+function workOverlaps_(schedule, slot) {
+  if (!schedule || !schedule.length) return false;
+  const day = new Date(slot.day).getUTCDay();
+  const from = day * 1440 + clockMinutes_(slot.start);
+  const to = day * 1440 + clockMinutes_(slot.end) + (slot.endDay && slot.endDay !== slot.day ? 1440 : 0);
+  const week = 7 * 1440;
+  return schedule.some(shift => shiftSegments_(shift).some(([start, end]) => {
+    const offset = shift.day * 1440;
+    return [-week, 0, week].some(w => offset + start + w < to && from < offset + end + w);
+  }));
+}
+
 function conflicts_(rows, members, slot, skip) {
-  return members.filter(email => rows.some(r => r.id !== skip &&
+  const local = manilaView_(slot);
+  return members.filter(email => rows.some(r => {
+    if (r.type === 'user') return r.email === email && workOverlaps_(r.workSchedule, local);
+    return r.id !== skip &&
     ((r.type === 'block' && r.email === email) ||
-     (r.type === 'event' && r.responses[email] && r.responses[email] !== 'Declined')) && overlaps_(r, slot)));
+     (r.type === 'event' && r.responses[email] && r.responses[email] !== 'Declined')) && overlaps_(r, slot);
+  }));
 }
 
 function sendEvent_(db, event) {
@@ -213,9 +271,14 @@ function request(action, token, input) {
     const event = events.find(r => r.id === input.id);
     if (action === 'state') {
       if (!user.folderId) { ensureUserFolder_(user); db.save(user); }
-      return {me, groups, blocks:blocks.map(manilaView_), events:events.map(manilaView_)};
+      return {me, groups, workSchedule:user.workSchedule || [], blocks:blocks.map(manilaView_), events:events.map(manilaView_)};
     }
     if (action === 'logout') { user.session = ''; db.save(user); return {}; }
+    if (action === 'saveWorkSchedule') {
+      user.workSchedule = workSchedule_(input.shifts);
+      db.save(user);
+      return {message:'Weekly work schedule saved.'};
+    }
     if (action === 'create') {
       db.save({type:'group', id:secret_(), title:title_(input.title), owner:me, members:[me]});
     } else if (action === 'rename' || action === 'invite') {
