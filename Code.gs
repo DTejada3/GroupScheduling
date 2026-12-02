@@ -1,6 +1,6 @@
 const ZONE = 'Asia/Manila';
 const LEGACY_ZONE = 'America/Chicago';
-const APP_URL = 'https://script.google.com/macros/s/AKfycbxw_zezEEaFxkS2c43rGPZXrzAowoQvgDBtZuaEb-1_CknWRScBaEjW_uW1jsa749EjSA/exec';
+const APP_URL = 'https://dtejada3.github.io/GroupScheduling/';
 const HOUR = 3600000;
 
 function doGet() {
@@ -120,6 +120,7 @@ function authenticate_(db, action, input) {
     throw new Error(error);
   }
   const token = secret_();
+  if (action === 'verify') user.displayName = title_(input.displayName);
   ensureUserFolder_(user);
   Object.assign(user, {pin, code:null, failures:0, session:digest_(token), expires:now + 24 * HOUR});
   db.save(user);
@@ -236,6 +237,102 @@ function conflicts_(rows, members, slot, skip) {
   }));
 }
 
+// Only the signed-in user and people who share a group receive these thumbnails.
+function profileDirectory_(rows, groups, me) {
+  const visible = new Set([me]);
+  groups.forEach(g => g.members.forEach(m => visible.add(m)));
+  const profiles = {};
+  for (const u of rows) {
+    if (u.type !== 'user' || !visible.has(u.email)) continue;
+    let photo = '';
+    if (u.photoId) {
+      const cache = CacheService.getScriptCache();
+      photo = cache.get(u.photoId);
+      if (!photo) {
+        try {
+          const bytes = DriveApp.getFileById(u.photoId).getBlob().getBytes();
+          photo = 'data:image/jpeg;base64,' + Utilities.base64Encode(bytes);
+          cache.put(u.photoId, photo, 3600);
+        } catch (_) { photo = ''; }
+      }
+    }
+    profiles[u.email] = {name:u.displayName || '', photo};
+  }
+  return profiles;
+}
+
+function saveProfile_(db, user, input) {
+  user.displayName = title_(input.displayName);
+  if (input.photo) {
+    require_(typeof input.photo === 'string' && input.photo.length <= 32000 &&
+      /^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(input.photo), 'Choose a smaller JPEG photo.');
+    const bytes = Utilities.base64Decode(input.photo);
+    require_(bytes.length >= 4 && (bytes[bytes.length-2] & 255) === 255 &&
+      (bytes[bytes.length-1] & 255) === 217, 'Invalid photo.');
+    ensureUserFolder_(user);
+    const file = DriveApp.getFolderById(user.folderId).createFile(Utilities.newBlob(bytes,'image/jpeg','Profile photo.jpg'));
+    user.photoId = file.getId();
+  } else if (input.removePhoto === true) {
+    delete user.photoId;
+  }
+  db.save(user);
+}
+
+// Build busy ranges once per month. Only daily availability leaves the server.
+function groupCalendar_(rows, group, month, now) {
+  const today = Utilities.formatDate(now, ZONE, 'yyyy-MM-dd');
+  month = month || today.slice(0,7);
+  require_(/^\d{4}-(0[1-9]|1[0-2])$/.test(month), 'Invalid calendar month.');
+  const first = Date.parse(month + '-01T00:00:00Z');
+  const last = new Date(first);
+  last.setUTCMonth(last.getUTCMonth()+1,0);
+  const count = last.getUTCDate();
+  const members = new Set(group.members);
+  const busy = new Map(group.members.map(m => [m, []]));
+  const days = {};
+  const todayMinute = clockMinutes_(Utilities.formatDate(now,ZONE,'HH:mm'))+1;
+  const blocks = rows.filter(r => r.type === 'block' && members.has(r.email));
+  const workers = rows.filter(r => r.type === 'user' && members.has(r.email) && r.workSchedule);
+  const localEpoch = first - 8 * HOUR;
+  for (const e of rows) {
+    if (e.type !== 'event') continue;
+    const guests = Object.keys(e.responses).filter(m => members.has(m) && e.responses[m] !== 'Declined');
+    if (!guests.length) continue;
+    const range = [e.start,e.end].map(t => (instant_(e.day,t,e.zone || LEGACY_ZONE)-localEpoch)/60000);
+    guests.forEach(m => busy.get(m).push(range));
+  }
+  for (let i=-1; i<count; i++) {
+    const date = new Date(first + i*24*HOUR);
+    const day = date.toISOString().slice(0,10);
+    const base = i*1440;
+    for (const u of workers) {
+      const shift = u.workSchedule.find(s => s.day === date.getUTCDay());
+      if (shift) shiftSegments_(shift).forEach(([a,b]) => busy.get(u.email).push([base+a,base+b]));
+    }
+    for (const b of blocks) {
+      if (!sameZoneOverlap_(b,{day,start:'00:00',end:'24:00'})) continue;
+      const range = [b.start,b.end].map(t => b.zone === ZONE ? base+clockMinutes_(t) :
+        (instant_(day,t,LEGACY_ZONE)-localEpoch)/60000);
+      busy.get(b.email).push(range);
+    }
+  }
+  busy.forEach(ranges => ranges.sort((a,b) => a[0]-b[0]));
+  for (let i=0; i<count; i++) {
+    const day = new Date(first+i*24*HOUR).toISOString().slice(0,10);
+    const end = i*1440+1439; // Latest end time accepted by the booking form.
+    days[day] = day < today ? [] : group.members.filter(m => {
+      let cursor = i*1440+(day === today ? todayMinute : 0);
+      for (const [a,b] of busy.get(m)) {
+        if (a >= end) break;
+        if (a-cursor >= 30) return true;
+        cursor = Math.max(cursor,b);
+      }
+      return end-cursor >= 30;
+    });
+  }
+  return {group:group.id, month, today, days};
+}
+
 function sendEvent_(db, event) {
   const local = manilaView_(event);
   for (const email of event.pending.slice()) {
@@ -271,8 +368,13 @@ function request(action, token, input) {
     const event = events.find(r => r.id === input.id);
     if (action === 'state') {
       if (!user.folderId) { ensureUserFolder_(user); db.save(user); }
-      return {me, groups, workSchedule:user.workSchedule || [], blocks:blocks.map(manilaView_), events:events.map(manilaView_)};
+      return {me, groups, profiles:profileDirectory_(db.rows,groups,me), workSchedule:user.workSchedule || [], blocks:blocks.map(manilaView_), events:events.map(manilaView_)};
     }
+    if (action === 'calendar') {
+      require_(group, 'Choose one of your groups.');
+      return groupCalendar_(db.rows,group,input.month,new Date());
+    }
+    if (action === 'profile') { saveProfile_(db,user,input); return {message:'Profile saved.'}; }
     if (action === 'logout') { user.session = ''; db.save(user); return {}; }
     if (action === 'saveWorkSchedule') {
       user.workSchedule = workSchedule_(input.shifts);

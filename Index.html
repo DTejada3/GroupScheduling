@@ -3,6 +3,17 @@
 <style>
 :root{color-scheme:light;--ink:#153f36;--paper:#faf9f3;--line:#d6daca;--green:#1f5847;--lime:#d9ed9f}*{box-sizing:border-box}body{margin:0;background:var(--paper);font:16px/1.5 "Segoe UI",Arial,sans-serif;color:var(--ink)}header,main,footer{max-width:1024px;margin:auto;padding:22px clamp(18px,5vw,60px)}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:12px}.brand{font: bold 24px Georgia,serif;letter-spacing:-1px}.mark{display:inline-block;vertical-align:-3px;margin-right:10px;width:21px;height:21px;border:5px solid var(--green);border-radius:50%;box-shadow:inset -4px 0 var(--lime)}main{min-height:75vh}h1,h2{font-family:Georgia,serif;font-weight:500;letter-spacing:-.04em;line-height:1.1}h1{font-size:clamp(40px,7vw,76px);margin:32px 0 18px}h2{font-size:29px;margin:0 0 16px}p{margin:8px 0 18px}button,input,select{font:inherit}button{background:var(--green);color:white;border:1px solid transparent;border-radius:7px;padding:9px 15px;cursor:pointer}button.alt,nav button{background:transparent;border-color:var(--line);color:var(--ink)}button:disabled{opacity:.55;cursor:wait}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #528bae;outline-offset:2px}nav,.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 22px}nav button[aria-current=page]{background:var(--lime);border-color:var(--lime)}section,.card{background:white;border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,32px);margin:16px 0}.auth{max-width:500px}.sub{color:#52695f}form{display:grid;gap:12px;margin:14px 0}label{display:grid;gap:4px;font-weight:600;font-size:14px}input,select{min-width:0;width:100%;background:#fff;border:1px solid #a8b5aa;border-radius:6px;padding:10px;color:var(--ink)}input[type=checkbox]{width:auto;accent-color:var(--green)}.check{display:flex;align-items:center;gap:8px}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}.grid section{margin:0}form button{justify-self:start}.item{padding:16px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.item strong{font-size:19px}.pill{font-size:13px;background:var(--lime);padding:3px 9px;border-radius:12px;display:inline-block;margin-right:8px}fieldset{border:1px solid var(--line);border-radius:6px}#notice:empty{display:none}#notice{padding:12px 16px;background:#eef0da;border-radius:7px;position:sticky;top:6px;z-index:1}footer{font-size:14px;color:#52695f;border-top:1px solid var(--line)}[hidden]{display:none!important}@media(max-width:520px){header,main{padding:16px}nav{gap:4px}nav button{padding:8px 11px}}
 /* Start with a single column so the form also fits a narrow embedded viewport. */
+.avatar{display:inline-grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:50%;overflow:hidden;background:#dcebc9;color:#214b37;font:600 1rem/1 system-ui;vertical-align:middle}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.person,.monthbar{display:flex;align-items:center;gap:.65rem}
+.monthbar{justify-content:space-between;margin:20px 0}.monthbar h2{margin:0;font-size:clamp(20px,5vw,32px)}
+.monthgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.weekday{text-align:center;font-weight:600;font-size:.8rem}.datebox{background:white;border:1px solid var(--line);color:var(--ink);text-align:left;display:flex;flex-direction:column;align-items:start;padding:4px;min-height:62px}
+.datebox[aria-current=date]{border:2px solid var(--green)}.datebox:disabled{opacity:.55;cursor:default}
+.dayfaces{display:flex;align-items:center;flex-wrap:wrap;gap:2px;font-size:.72rem}
+.dayfaces .avatar{width:17px;height:17px;font-size:11px}
+.calendar-panel{padding:clamp(8px,2vw,24px)}dialog{border:1px solid var(--line);border-radius:12px;color:var(--ink);max-width:min(92vw,480px);max-height:80vh}dialog::backdrop{background:#102b2370}
+@media(min-width:48rem){.datebox{min-height:85px;padding:8px}.dayfaces .avatar{width:25px;height:25px;font-size:14px}}
 .workday fieldset { margin: 0 0 8px; padding: 12px; }
 .workday fieldset > button, .break-row { margin-top: 12px; }
 .break-row { align-items: end; }
@@ -26,7 +37,8 @@ const view = document.querySelector('#view'), notice = document.querySelector('#
 // Browsers may disable storage for embedded third-party pages.
 let session;
 try { session = window.sessionStorage; } catch (_) { /* Use memory for this visit. */ }
-let token = '', state, page = 'Schedule', mode = 'login', address = '', selected = '', working = false;
+let token = '', state, page = 'Calendar', mode = 'login', address = '', selected = '', working = false;
+let calendarData = null, month = '';
 try { token = session?.getItem('commonHours') || ''; } catch (_) { session = null; }
 function rememberToken(value) {
   token = value;
@@ -47,27 +59,81 @@ const when = r => esc(r.day)+' · '+esc(r.start)+'–'+(r.endDay && r.endDay!==r
 function rpc(action,data={}) {
   return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).request(action,token,data));
 }
-async function reloadState(){state=await rpc('state');render();}
-function signOut(){rememberToken('');state=null;mode='login';selected='';page='Schedule';render();}
+async function loadCalendar() {
+  calendarData=null;
+  render();
+  if(!current())return;
+  calendarData=await rpc('calendar',{group:current().id,month});
+  month=calendarData.month;
+  render();
+}
+async function reloadState(){state=await rpc('state');if(page==='Calendar')await loadCalendar();else render();}
+function signOut(){rememberToken('');state=null;mode='login';selected='';page='Calendar';month='';calendarData=null;render();}
+const displayField = (value='') => field('Display name','displayName','text','autocomplete="nickname" maxlength="100" value="'+esc(value)+'"');
+function personName(email){return state.profiles[email]?.name || email;}
+function avatar(email){
+  const name=personName(email), photo=state.profiles[email]?.photo;
+  return '<span class="avatar" aria-hidden="true">'+(photo?'<img src="'+esc(photo)+'" alt="">':esc(Array.from(name)[0].toLocaleUpperCase()))+'</span>';
+}
+function memberLabel(email,group){
+  const name=personName(email);
+  const duplicate=group.members.some(other=>other!==email && personName(other)===name);
+  return esc(name)+(duplicate?' ('+esc(email)+')':'');
+}
+function profile(){
+  return '<section class="auth"><div class="person">'+avatar(state.me)+esc(personName(state.me))+'</div>'+
+    form('profile',displayField(state.profiles[state.me]?.name)+
+      '<label>Profile photo<input type="file" name="picture" accept="image/jpeg,image/png,image/webp"></label>'+
+      (state.profiles[state.me]?.photo?'<label class="check"><input type="checkbox" name="removePhoto">Remove current photo</label>':''),'Save profile')+'</section>';
+}
+async function photoThumbnail(file){
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>12*1024*1024)throw Error('Choose a JPEG, PNG or WebP photo under 12 MB.');
+  const url=URL.createObjectURL(file);
+  try{
+    const image=new Image();image.src=url;await image.decode();
+    const side=Math.min(image.naturalWidth,image.naturalHeight);
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,128,128);
+    ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,0,0,128,128);
+    return canvas.toDataURL('image/jpeg',.78).split(',')[1];
+  }finally{URL.revokeObjectURL(url);}
+}
+function dateLabel(day,options){return new Date(day+'T00:00:00Z').toLocaleDateString('en-PH',{timeZone:'UTC',...options});}
+function calendar(){
+  if(!current())return '<section><h2>No groups yet</h2><p>Create or join a group to see member availability.</p>'+button('Open groups','page','Groups')+'</section>';
+  let content=picker();
+  const c=calendarData;
+  if(!c || c.group!==current().id)return '<section>'+content+button('Load calendar','refreshMonth')+'</section>';
+  const first=c.month+'-01', offset=new Date(first).getUTCDay();
+  content+='<div class="monthbar">'+button('Previous','month','-1')+'<h2>'+dateLabel(first,{month:'long',year:'numeric'})+'</h2>'+button('Next','month','1')+'</div>'+
+    '<p>Each icon means that member has a free 30-minute window in Manila time. Tap a date to see names.</p><div class="monthgrid">'+
+    weekdays.map(d=>'<span class="weekday">'+d.slice(0,2)+'</span>').join('')+'<span aria-hidden="true"></span>'.repeat(offset);
+  for(const [day,emails] of Object.entries(c.days).sort()){
+    content+='<button class="datebox" data-do="day" data-id="'+day+'" aria-label="'+dateLabel(day,{month:'long',day:'numeric'})+', '+emails.length+' available" '+
+      (day===c.today?'aria-current="date" ':'')+(day<c.today?'disabled':'')+'><b>'+Number(day.slice(-2))+'</b><span class="dayfaces">'+
+      emails.map(avatar).join('')+'</span></button>';
+  }
+  return '<section class="calendar-panel">'+content+'</div></section><dialog id="dayDetail" aria-labelledby="dayTitle"></dialog>';
+}
 function render(){
   out.hidden=!state;
   if (!state){
     const verify=mode==='verify', login=mode==='login';
     view.innerHTML='<h1>'+(login?'Welcome back.':verify?'Check your inbox.':'Create an account.')+'</h1><section class="auth">'+
       (verify?'<p>Enter the code emailed to '+esc(address)+' and choose your PIN.</p>':'')+
-      form(mode,(verify?field('Verification code','code','text','autocomplete="one-time-code"'):emailField())+(login||verify?pinField():''),login?'Sign in':verify?'Verify and sign in':'Email verification code')+
+      form(mode,(verify?displayField()+field('Verification code','code','text','autocomplete="one-time-code"'):emailField())+(login||verify?pinField():''),login?'Sign in':verify?'Verify and sign in':'Email verification code')+
       button(login?'Create an account':'Back to sign in',login?'registerMode':'loginMode')+'</section>';return;
   }
-  const heading={Schedule:'Your schedule',Availability:'Your availability',Groups:'Your groups',Book:'Book an event'};
+  const heading={Calendar:'Group calendar',Schedule:'Your schedule',Availability:'Your availability',Groups:'Your groups',Book:'Book an event',Profile:'Your profile'};
   const nav=Object.keys(heading).map(p=>'<button data-do="page" data-id="'+p+'" aria-current="'+(p===page?'page':'false')+'">'+p+'</button>').join('');
-  view.innerHTML='<nav aria-label="Workspace">'+nav+'</nav><h1>'+heading[page]+'</h1><p class="sub">'+esc(state.me)+'</p>'+({Schedule:schedule,Availability:availability,Groups:groups,Book:booking}[page])();
+  view.innerHTML='<nav aria-label="Workspace">'+nav+'</nav><h1>'+heading[page]+'</h1><p class="sub">'+esc(personName(state.me))+'</p>'+({Calendar:calendar,Schedule:schedule,Availability:availability,Groups:groups,Book:booking,Profile:profile}[page])();
 }
 function schedule(){
   const events=[...state.events].sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start));
   return '<section><h2>Group events</h2>'+(events.length?events.map(e=>{
     const owner=e.owner===state.me;
     const group=state.groups.find(g=>g.id===e.group);
-    return '<article class="item"><span class="pill">'+esc(e.responses[state.me])+'</span><strong>'+esc(e.title)+'</strong><p>'+when(e)+' · '+esc(group.title)+'</p><p>'+Object.entries(e.responses).map(([m,r])=>esc(m)+' ('+esc(r)+')').join(', ')+'</p>'+
+    return '<article class="item"><span class="pill">'+esc(e.responses[state.me])+'</span><strong>'+esc(e.title)+'</strong><p>'+when(e)+' · '+esc(group.title)+'</p><p>'+Object.entries(e.responses).map(([m,r])=>memberLabel(m,group)+' ('+esc(r)+')').join(', ')+'</p>'+
       (owner?(e.pending.length?button('Retry emails','retry',e.id):''):'<div class="actions">'+button('Going','Going',e.id)+button('Decline','Declined',e.id)+'</div>')+'</article>';
   }).join(''):'<p>Your group bookings and RSVP invitations will appear here.</p>'+button('Book an event','page','Book'))+'</section>';
 }
@@ -113,13 +179,13 @@ function picker(){return '<label>Group<select id="group">'+state.groups.map(g=>'
 function groups(){
   const g=current();
   return '<div class="grid"><section><h2>Create a group</h2>'+form('create',nameField('Group name'),'Create group')+'</section><section><h2>Join a group</h2>'+form('join',field('Emailed invite code','code'),'Join group')+'</section></div>'+
-    (g?'<section>'+picker()+'<h2 style="margin-top:20px">Members</h2><p>'+g.members.map(esc).join(', ')+'</p>'+(g.owner===state.me?'<div class="grid">'+form('invite',field('Invite by email','email','email'),'Send invitation')+form('rename',nameField('New group name'),'Rename group')+'</div>':'')+'</section>':'');
+    (g?'<section>'+picker()+'<h2 style="margin-top:20px">Members</h2><p>'+g.members.map(m=>memberLabel(m,g)).join(', ')+'</p>'+(g.owner===state.me?'<div class="grid">'+form('invite',field('Invite by email','email','email'),'Send invitation')+form('rename',nameField('New group name'),'Rename group')+'</div>':'')+'</section>':'');
 }
 function booking(){
   const g=current();
   if(!g)return '<section><p>Create or join a group to book an event.</p>'+button('Open groups','page','Groups')+'</section>';
   return '<section>'+picker()+form('book',nameField('Event name')+times()+'<fieldset><legend>Invite members</legend>'+
-    (g.members.filter(m=>m!==state.me).map(m=>'<label class="check"><input type="checkbox" name="members" value="'+esc(m)+'">'+esc(m)+'</label>').join('')||'<p>Invite someone to this group first.</p>')+'</fieldset><button type="submit" class="alt" value="check">Check availability</button>','Book and email guests')+'</section>';
+    (g.members.filter(m=>m!==state.me).map(m=>'<label class="check"><input type="checkbox" name="members" value="'+esc(m)+'">'+avatar(m)+memberLabel(m,g)+'</label>').join('')||'<p>Invite someone to this group first.</p>')+'</fieldset><button type="submit" class="alt" value="check">Check availability</button>','Book and email guests')+'</section>';
 }
 async function run(task){
   if(working)return;working=true;notice.textContent='Working…';view.inert=true;out.disabled=true;
@@ -133,7 +199,7 @@ view.addEventListener('change',e=>{
     const fields=e.target.closest('.workday').querySelector('fieldset');
     fields.hidden=fields.disabled=!e.target.checked;
   }
-  if(e.target.id==='group'){selected=e.target.value;render();}
+  if(e.target.id==='group'){selected=e.target.value;if(page==='Calendar')run(loadCalendar);else render();}
 });
 view.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target, data=new FormData(f), input=Object.fromEntries(data);
@@ -142,6 +208,12 @@ view.addEventListener('submit',e=>{
   if(action==='book'||action==='check')input.members=data.getAll('members');
   if(state && current())input.group=current().id;
   run(async()=>{
+    if(action==='profile'){
+      const file=data.get('picture');
+      delete input.picture;
+      input.removePhoto=data.has('removePhoto');
+      if(file?.size)input.photo=await photoThumbnail(file);
+    }
     if(action==='verify')input.email=address;
     const result=await rpc(action,input);
     if(action==='register'){address=input.email;mode='verify';render();return 'If registration is available, check your email.';}
@@ -161,7 +233,20 @@ view.addEventListener('click',e=>{
     return;
   }
   if(action==='removeBreak'){b.closest('.break-row').remove();return;}
-  if(action==='page'){page=id;render();return;}
+  if(action==='day'){
+    const dialog=document.querySelector('#dayDetail'), emails=calendarData.days[id];
+    dialog.innerHTML='<h2 id="dayTitle">'+dateLabel(id,{weekday:'long',month:'long',day:'numeric'})+'</h2>'+
+      (emails.length?emails.map(m=>'<p class="person">'+avatar(m)+memberLabel(m,current())+'</p>').join(''):'<p>No members have a free 30-minute window.</p>')+
+      button('Close','closeDay');
+    dialog.showModal();return;
+  }
+  if(action==='closeDay'){b.closest('dialog').close();return;}
+  if(action==='month'){
+    const date=new Date(month+'-01T00:00:00Z');date.setUTCMonth(date.getUTCMonth()+Number(id));
+    month=date.toISOString().slice(0,7);run(loadCalendar);return;
+  }
+  if(action==='refreshMonth'){run(loadCalendar);return;}
+  if(action==='page'){page=id;if(page==='Calendar')run(loadCalendar);else render();return;}
   if(action.endsWith('Mode')){mode=action==='loginMode'?'login':'register';render();return;}
   run(async()=>{const response=['Going','Declined'].includes(action)?await rpc('rsvp',{id,answer:action}):await rpc(action,{id});await reloadState();return response.message||'Schedule updated.';});
 });
