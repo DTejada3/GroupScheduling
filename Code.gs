@@ -316,26 +316,72 @@ function workSchedule_(input) {
   });
 }
 
-function workOverlaps_(schedule, slot) {
-  if (!schedule || !schedule.length) return false;
-  // Minutes from the start of the slot's first week; multi-day slots can span several weeks.
-  const dow = new Date(slot.day).getUTCDay();
-  const from = dow * 1440 + clockMinutes_(slot.start);
-  const to = dow * 1440 + daysBetween_(slot.day, slot.endDay || slot.day) * 1440 + clockMinutes_(slot.end) + (slot.allDay ? 1 : 0);
-  const week = 7 * 1440, weeks = Math.ceil(to / week);
-  return schedule.some(shift => shiftSegments_(shift).some(([start, end]) => {
-    for (let k = -1; k <= weeks; k++) {
-      const offset = shift.day * 1440 + k * week;
-      if (offset + start < to && from < offset + end) return true;
+const MAX_LEAVE = 100;
+const MAX_LEAVE_DAYS = 366;
+
+// PTO / leave: date ranges (Manila) on which the weekly work schedule does not apply.
+function leaveRange_(input) {
+  const date = /^\d{4}-\d{2}-\d{2}$/;
+  const day = input.day, endDay = input.endDay || day;
+  require_(date.test(day) && date.test(endDay) && new Date(day + 'T00:00:00Z').toISOString().slice(0, 10) === day &&
+    new Date(endDay + 'T00:00:00Z').toISOString().slice(0, 10) === endDay, 'Choose a start date and an end date.');
+  require_(endDay >= day, 'The end date must be on or after the start date.');
+  require_(daysBetween_(day, endDay) < MAX_LEAVE_DAYS, 'Choose leave of up to ' + MAX_LEAVE_DAYS + ' days at a time.');
+  return {id:secret_(), day, endDay, label:String(input.label || '').trim().slice(0, 60)};
+}
+
+function leaveView_(user) {
+  return (user.leave || []).map(({id, day, endDay, label}) => ({id, day, endDay, label}));
+}
+
+function onLeave_(user, day) {
+  return (user.leave || []).some(l => l.day <= day && day <= l.endDay);
+}
+
+// Busy minutes from the weekly work schedule, counted from 00:00 Manila on `fromDay`, for
+// shifts that touch fromDay..toDay. A full-day schedule blocks each whole workday as well as
+// its shift hours. Leave dates drop the shifts that start on them and any overnight hours
+// that spill onto them, so the person is free unless a busy block or event says otherwise.
+function workBusy_(user, fromDay, toDay) {
+  const schedule = user.workSchedule || [];
+  const busy = [];
+  if (!schedule.length) return busy;
+  const leaveOn = new Map();
+  const isLeave = index => {
+    if (!leaveOn.has(index)) leaveOn.set(index, onLeave_(user, addDays_(fromDay, index)));
+    return leaveOn.get(index);
+  };
+  const days = daysBetween_(fromDay, toDay);
+  for (let i = -1; i <= days; i++) {
+    if (isLeave(i)) continue;
+    const shift = schedule.find(s => s.day === new Date(addDays_(fromDay, i) + 'T00:00:00Z').getUTCDay());
+    if (!shift) continue;
+    const segments = shiftSegments_(shift);
+    if (user.workFullDay) segments.push([0, 1440]);
+    for (const [a, b] of segments) {
+      // Split at midnights so hours that fall on a leave day can be dropped.
+      for (let from = i * 1440 + a, to = i * 1440 + b; from < to;) {
+        const day = Math.floor(from / 1440), cut = Math.min(to, (day + 1) * 1440);
+        if (!isLeave(day)) busy.push([from, cut]);
+        from = cut;
+      }
     }
-    return false;
-  }));
+  }
+  return busy;
+}
+
+function workOverlaps_(user, slot) {
+  if (!user.workSchedule || !user.workSchedule.length) return false;
+  const endDay = slot.endDay || slot.day;
+  const from = clockMinutes_(slot.start);
+  const to = daysBetween_(slot.day, endDay) * 1440 + clockMinutes_(slot.end) + (slot.allDay ? 1 : 0);
+  return workBusy_(user, slot.day, endDay).some(([a, b]) => a < to && from < b);
 }
 
 function conflicts_(rows, members, slot, skip) {
   const local = manilaView_(slot);
   return members.filter(email => rows.some(r => {
-    if (r.type === 'user') return r.email === email && workOverlaps_(r.workSchedule, local);
+    if (r.type === 'user') return r.email === email && workOverlaps_(r, local);
     return r.id !== skip &&
     ((r.type === 'block' && r.email === email) ||
      (r.type === 'event' && r.responses[email] && r.responses[email] !== 'Declined')) && overlaps_(r, slot);
@@ -441,14 +487,12 @@ function groupCalendar_(rows, group, month, now) {
   for (const b of blocks) {
     if (!repeats_(b)) busy.get(b.email).push(span_(b).map(t => (t-localEpoch)/60000));
   }
+  for (const u of workers) {
+    workBusy_(u, month + '-01', month + '-' + String(count).padStart(2, '0')).forEach(range => busy.get(u.email).push(range));
+  }
   for (let i=-1; i<count; i++) {
-    const date = new Date(first + i*24*HOUR);
-    const day = date.toISOString().slice(0,10);
+    const day = new Date(first + i*24*HOUR).toISOString().slice(0,10);
     const base = i*1440;
-    for (const u of workers) {
-      const shift = u.workSchedule.find(s => s.day === date.getUTCDay());
-      if (shift) shiftSegments_(shift).forEach(([a,b]) => busy.get(u.email).push([base+a,base+b]));
-    }
     for (const b of blocks) {
       if (!repeats_(b) || !sameZoneOverlap_(b,{day,start:'00:00',end:'24:00'})) continue;
       const range = [b.start,b.end].map(t => b.zone === ZONE ? base+clockMinutes_(t) :
@@ -585,7 +629,7 @@ function request(action, token, input) {
       if (!user.folderId) { ensureUserFolder_(user); changed = true; }
       if (changed) db.save(user);
       return {me, groups:groups.map(g => groupView_(g, me)), profiles:profileDirectory_(db.rows,groups,me),
-        workSchedule:user.workSchedule || [], blocks:blocks.map(manilaView_), events:events.map(e => eventView_(e, me))};
+        workSchedule:user.workSchedule || [], workFullDay:!!user.workFullDay, leave:leaveView_(user), blocks:blocks.map(manilaView_), events:events.map(e => eventView_(e, me))};
     }
     // Light polling for browser notifications: no profiles, groups or calendar work.
     if (action === 'upcoming') {
@@ -604,8 +648,27 @@ function request(action, token, input) {
     if (action === 'logout') { endSession_(user, session); db.save(user); return {}; }
     if (action === 'saveWorkSchedule') {
       user.workSchedule = workSchedule_(input.shifts);
+      user.workFullDay = input.fullDay === true;
       db.save(user);
       return {message:'Weekly work schedule saved.'};
+    }
+    if (action === 'addLeave') {
+      const today = Utilities.formatDate(new Date(), ZONE, 'yyyy-MM-dd');
+      const leave = leaveRange_(input);
+      require_(leave.endDay >= today, 'Choose leave dates from today onward.');
+      // Leave that ended over a year ago no longer affects anything.
+      const kept = (user.leave || []).filter(l => l.endDay >= addDays_(today, -365));
+      require_(kept.length < MAX_LEAVE, 'Remove some old leave first (up to ' + MAX_LEAVE + ' entries).');
+      user.leave = [...kept, leave].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
+      db.save(user);
+      return {message:'Leave saved. Your work schedule is off on ' + (leave.day === leave.endDay ? 'that day.' : 'those days.')};
+    }
+    if (action === 'removeLeave') {
+      const before = (user.leave || []).length;
+      user.leave = (user.leave || []).filter(l => l.id !== input.id);
+      require_(user.leave.length < before, 'Leave unavailable.');
+      db.save(user);
+      return {message:'Leave removed.'};
     }
     if (action === 'create') {
       const created = db.save({type:'group', id:secret_(), title:title_(input.title), owner:me, members:[me]});

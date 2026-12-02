@@ -103,6 +103,10 @@ textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 4px rgba(4
 .notes{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;color:#cbd5e1;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,.45);border:1px solid var(--line)}
 .tag{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.04em;vertical-align:1px}
 .tag.warn{background:rgba(251,191,36,.16);color:#fcd34d}
+.tag:not(.warn):not(.teal){background:rgba(148,163,184,.16);color:var(--muted)}
+.tag.teal{background:var(--teal-soft);color:var(--teal-text)}
+.item.past{opacity:.6}
+.fullday{padding:4px 14px 12px;margin:4px 0 14px;border-radius:14px;border:1px solid var(--line);background:rgba(45,212,191,.05)}
 .heads{font-size:13px;color:#fcd34d;margin:0 0 10px}
 .meta{font-size:12.5px;color:var(--muted);margin:-6px 0 12px}
 .evdot{width:8px;height:8px;border-radius:50%;background:var(--coral);box-shadow:0 0 8px var(--coral);flex:none}
@@ -595,7 +599,25 @@ function workScheduleForm(){
       weekdays[day]+' shift</legend><div class="row">'+shiftTime('Shift start','shiftStart',shift.start)+shiftTime('Shift end','shiftEnd',shift.end)+'</div><div class="breaks">'+shift.breaks.map(breakRow).join('')+
       '</div><div class="actions">'+button('Add break','addBreak')+'</div></fieldset></div>';
   }).join('');
-  return card('<h2>Weekly work schedule</h2><p class="sub">Select your workdays in Manila time. Shifts block bookings; breaks stay open. An earlier end time means the shift ends the next day.</p>'+form('saveWorkSchedule','<div>'+days+'</div>','Save work schedule'));
+  const fullDay='<div class="fullday"><label class="check"><input type="checkbox" name="fullDay" '+(state.workFullDay?'checked':'')+'>Block my whole workday (00:00–23:59)</label>'+
+    '<p class="hint">Turn this on if you can’t meet at all on workdays, not just during shift hours. PTO and leave dates below still free you up.</p></div>';
+  return card('<h2>Weekly work schedule</h2><p class="sub">Select your workdays in Manila time. Shifts block bookings; breaks stay open. An earlier end time means the shift ends the next day.</p>'+form('saveWorkSchedule',fullDay+'<div>'+days+'</div>','Save work schedule'));
+}
+const manilaToday=()=>new Date(Date.now()+8*36e5).toISOString().slice(0,10);
+const shortDate=d=>dateLabel(d,{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+// PTO / leave: the weekly work schedule is off on these dates. Busy blocks and events still count.
+function leaveCards(){
+  const today=manilaToday(), leave=state.leave||[];
+  const item=l=>{
+    const days=Math.round((Date.parse(l.endDay)-Date.parse(l.day))/864e5)+1, past=l.endDay<today;
+    return '<div class="item'+(past?' past':'')+'"><div><strong>'+esc(l.label||'Leave')+(past?'<span class="tag">Past</span>':l.day<=today?'<span class="tag teal">Now</span>':'')+'</strong><p class="sub">'+
+      shortDate(l.day)+(days>1?' – '+shortDate(l.endDay)+' · '+days+' days':'')+'</p></div>'+button('Remove','removeLeave',l.id,'danger small')+'</div>';
+  };
+  return '<div class="grid">'+card('<h2>Add PTO or leave</h2><p class="sub">On these dates your weekly work schedule (shift hours or full workdays) doesn’t apply, so you show as available unless a busy block or event says otherwise.</p>'+
+      form('addLeave','<div class="row">'+field('Start date','day','date','min="'+today+'"')+field('End date','endDay','date','min="'+today+'"')+'</div>'+
+        '<p class="hint">For a single day, use the same start and end date.</p>'+
+        '<label>Note (optional)<input type="text" name="label" maxlength="60" placeholder="Vacation, sick leave, holiday…"></label>','Save leave'))+
+    card('<h2>PTO and leave</h2>'+([...leave.filter(l=>l.endDay>=today),...leave.filter(l=>l.endDay<today).reverse()].map(item).join('')||'<p class="sub">No leave added.</p>'))+'</div>';
 }
 function readWorkSchedule(formElement){
   return Array.from(formElement.querySelectorAll('.workday')).filter(day=>day.querySelector('[name=activeDay]').checked).map(day=>({
@@ -606,7 +628,7 @@ function readWorkSchedule(formElement){
   }));
 }
 function availability(){
-  return workScheduleForm()+'<div class="grid">'+card('<h2>Add a busy block</h2>'+form('block',nameField('Private label')+times()+'<label>Repeats<select name="repeat"><option value="once">Once</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></label><p class="hint">Repeating blocks must start and end on the same day.</p>','Save block'))+
+  return workScheduleForm()+leaveCards()+'<div class="grid">'+card('<h2>Add a busy block</h2>'+form('block',nameField('Private label')+times()+'<label>Repeats<select name="repeat"><option value="once">Once</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></label><p class="hint">Repeating blocks must start and end on the same day.</p>','Save block'))+
     card('<h2>Busy blocks</h2>'+(state.blocks.map(b=>'<div class="item"><div><strong>'+esc(b.title)+'</strong><p class="sub">'+when(b)+' · '+esc(b.repeat)+(b.legacyRepeat?' (first occurrence shown, repeats on the original Chicago clock)':'')+'</p></div>'+button('Remove','remove',b.id,'danger small')+'</div>').join('')||'<p class="sub">You have no busy blocks.</p>'))+'</div>';
 }
 function inviteCodePanel(g){
@@ -761,7 +783,7 @@ view.addEventListener('submit',e=>{
   const action=e.submitter?.value==='check'?'check':f.dataset.action;
   if(action==='login'||action==='verify')input.remember=data.has('remember');
   if(['block','book','check'].includes(action))input.allDay=data.has('allDay');
-  if(action==='saveWorkSchedule')input.shifts=readWorkSchedule(f);
+  if(action==='saveWorkSchedule'){input.shifts=readWorkSchedule(f);input.fullDay=data.has('fullDay');}
   if(action==='book'||action==='check'){input.members=data.getAll('members');input.reminderDays=Number(input.reminderDays||0);}
   if(state&&current())input.group=current().id;
   const booked=async r=>{page='Schedule';bookDay='';replaceView({page});await reloadState();return r.message;};
