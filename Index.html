@@ -147,8 +147,24 @@ textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 4px rgba(4
 .codebox input:focus{box-shadow:none}
 
 /* Calendar */
-.monthbar{display:flex;align-items:center;gap:8px;margin-bottom:6px}
-.monthbar h2{margin:0 auto 0 0;font-size:clamp(20px,3vw,26px)}
+.monthbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}
+.monthbar h2{margin:0 auto 0 0;font-size:clamp(19px,3vw,26px)}
+.monthnav{display:flex;align-items:center;gap:8px;margin-left:auto}
+.monthlabel{min-height:44px;margin-left:-8px;padding:4px 8px;gap:4px;border-radius:10px;font:inherit;color:var(--text);background:none;box-shadow:none;white-space:nowrap}
+.monthlabel:hover{background:rgba(148,163,184,.1);box-shadow:none}
+.monthlabel .ic{width:18px;height:18px;color:var(--muted);flex:none}
+.monthbar .today{min-height:40px;padding:6px 12px;font-size:14px}
+@media (max-width:420px){.monthbar,.monthnav{gap:4px}.monthbar h2{font-size:17px}.monthlabel{padding:4px 4px 4px 6px;margin-left:-6px;gap:2px}.monthbar .today{padding:6px 9px}.monthbar .icon-btn{width:38px}}
+@media (max-width:380px){.monthbar h2{font-size:16px}.monthlabel .ic{width:16px;height:16px}.monthbar .today{padding:6px 8px;font-size:13.5px}.monthbar .icon-btn{width:36px}}
+.datebox.flash{animation:flash 1.3s var(--ease)}
+@keyframes flash{30%{box-shadow:0 0 0 3px var(--coral),0 0 26px rgba(255,90,54,.75);transform:scale(1.06)}}
+/* Month and year picker */
+.yearbar{display:flex;align-items:center;justify-content:space-between;margin:14px 0 12px}
+.yearbar b{font-size:20px;font-variant-numeric:tabular-nums}
+.monthpick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.monthpick button{padding:8px 4px}
+.monthpick button.now{border-color:var(--coral);color:var(--coral-text)}
+.monthpick button[aria-current]{background:var(--teal);border-color:var(--teal);color:#0f172a}
 .legend{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;margin:0 0 14px}
 .legend i{width:10px;height:10px;border-radius:3px;background:var(--teal);box-shadow:0 0 12px var(--teal);flex:none}
 .monthgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
@@ -305,7 +321,7 @@ function rememberToken(value,persist){
   for(const s of persist?[stores.local,stores.session]:[stores.session]){try{if(s){s.setItem(TOKEN_KEY,value);return;}}catch(_){}}
 }
 let token=readToken(), state=null, page='Calendar', shownPage='', mode='login', address='', selected='', working=false, booting=false;
-let calendarData=null, calendarFresh=false, month='', bookDay='', noticeTimer=0, pendingConfirm=null;
+let calendarData=null, calendarFresh=false, month='', pickYear=0, bookDay='', noticeTimer=0, pendingConfirm=null;
 
 const ICONS={
   Calendar:'<rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
@@ -314,7 +330,7 @@ const ICONS={
   Groups:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.8.7 3 2.5 3.5 5.2"/>',
   Book:'<rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M12 12.5v5.5M9.2 15.2h5.6"/>',
   Profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.2 4.1-6.5 8-6.5s7 2.3 8 6.5"/>',
-  prev:'<path d="M15 5l-7 7 7 7"/>', next:'<path d="M9 5l7 7-7 7"/>',
+  prev:'<path d="M15 5l-7 7 7 7"/>', next:'<path d="M9 5l7 7-7 7"/>', down:'<path d="M6 9l6 6 6-6"/>',
   copy:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>'
 };
 const icon=name=>'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+ICONS[name]+'</svg>';
@@ -511,11 +527,35 @@ function calendar(){
       (day===c.today?' aria-current="date"':'')+(past?' disabled':'')+'><span class="num"><b>'+Number(day.slice(-2))+'</b><span class="right">'+(mine?'<i class="evdot" aria-hidden="true"></i>':'')+(!past&&emails.length&&!everyone?'<span class="count">'+emails.length+'</span>':'')+'</span></span><span class="stack">'+
       faces+'</span></button>';
   }).join('');
-  return html+card('<div class="group-line">'+groupAvatar(g,'sm')+esc(g.title)+'</div><div class="monthbar"><h2>'+dateLabel(first,{month:'long',year:'numeric'})+'</h2>'+iconButton('prev','month','-1','Previous month')+iconButton('next','month','1','Next month')+'</div>'+
+  const label=dateLabel(first,{month:'long',year:'numeric'});
+  return html+card('<div class="group-line">'+groupAvatar(g,'sm')+esc(g.title)+'</div><div class="monthbar"><h2><button type="button" class="monthlabel" data-do="monthPicker" aria-haspopup="dialog" aria-label="'+label+'. Choose month and year">'+label+icon('down')+'</button></h2>'+
+    '<div class="monthnav">'+button('Today','today','','ghost today')+iconButton('prev','month','-1','Previous month')+iconButton('next','month','1','Next month')+'</div></div>'+
     '<p class="legend"><i></i>The group icon means everyone has at least 30 free minutes (Manila time). Otherwise you see only the members who are free. A coral dot marks your events.</p>'+
     '<div class="monthgrid'+(calendarFresh?' fresh':'')+'">'+weekdays.map(d=>'<span class="weekday">'+d.slice(0,3)+'</span>').join('')+'<span aria-hidden="true"></span>'.repeat(offset)+cells+'</div>')+
-    '<dialog id="dayDetail" aria-labelledby="dayTitle"></dialog>';
+    '<dialog id="dayDetail" aria-labelledby="dayTitle"></dialog><dialog id="monthPicker" aria-labelledby="pickTitle"></dialog>';
 }
+// Jump straight to any month: a year stepper over a grid of the twelve months.
+const YEAR_SPAN=10;
+function monthPicker(){
+  const now=calendarData.today.slice(0,7), thisYear=Number(now.slice(0,4)), y=pickYear;
+  const months=Array.from({length:12},(_,i)=>{
+    const m=y+'-'+String(i+1).padStart(2,'0');
+    return '<button type="button" class="ghost'+(m===now?' now':'')+'" data-do="pickMonth" data-id="'+m+'"'+(m===month?' aria-current="true"':'')+
+      ' aria-label="'+dateLabel(m+'-01',{month:'long',year:'numeric'})+(m===now?', this month':'')+'">'+dateLabel(m+'-01',{month:'short'})+'</button>';
+  }).join('');
+  const step=(dir,name,label,off)=>'<button type="button" class="ghost icon-btn" data-do="pickYear" data-id="'+dir+'" aria-label="'+label+'"'+(off?' disabled':'')+'>'+icon(name)+'</button>';
+  return '<h2 id="pickTitle">Go to month</h2>'+
+    '<div class="yearbar">'+step(-1,'prev','Previous year',y<=thisYear-YEAR_SPAN)+'<b aria-live="polite">'+y+'</b>'+step(1,'next','Next year',y>=thisYear+YEAR_SPAN)+'</div>'+
+    '<div class="monthpick">'+months+'</div>'+
+    '<div class="actions">'+button('Today','today','')+button('Cancel','closeDialog')+'</div>';
+}
+// Bring today's cell into view and flash it.
+function showToday(){
+  const cell=$('.datebox[aria-current=date]');if(!cell)return;
+  cell.scrollIntoView({block:'nearest',behavior:'smooth'});cell.focus({preventScroll:true});
+  cell.classList.remove('flash');void cell.offsetWidth;cell.classList.add('flash');
+}
+function goMonth(target,after){month=target;run(loadCalendar).then(after);}
 // Your events (not declined) that touch a given day.
 function eventsOn(day){
   return state.events.filter(e=>e.responses[state.me]!=='Declined'&&e.day<=day&&day<=(e.endDay||e.day))
@@ -767,6 +807,16 @@ document.addEventListener('click',e=>{
   if(action==='bookDay'){modalOpen=false;b.closest('dialog').close();bookDay=id;page='Book';replaceView({page});render();scroller.scrollTo({top:0});return;}
   if(action==='month'){const date=new Date(month+'-01T00:00:00Z');date.setUTCMonth(date.getUTCMonth()+Number(id));month=date.toISOString().slice(0,7);run(loadCalendar);return;}
   if(action==='refreshMonth'){run(loadCalendar);return;}
+  if(action==='monthPicker'){pickYear=Number(month.slice(0,4));const dialog=$('#monthPicker');dialog.innerHTML=monthPicker();openModal(dialog,'months');dialog.querySelector('[aria-current]')?.focus();return;}
+  if(action==='pickYear'){const dialog=b.closest('dialog');pickYear+=Number(id);dialog.innerHTML=monthPicker();
+    (dialog.querySelector('[data-do=pickYear][data-id="'+id+'"]:not(:disabled)')||dialog.querySelector('[data-do=pickMonth]')).focus();return;}
+  if(action==='pickMonth'){closeModal(b.closest('dialog'));if(id!==month)goMonth(id);return;}
+  if(action==='today'){
+    const dialog=b.closest('dialog');if(dialog)closeModal(dialog);
+    const target=calendarData.today.slice(0,7);
+    if(target===month)showToday();else goMonth(target,showToday);
+    return;
+  }
   if(action==='page'){go(id);return;}
   if(action.endsWith('Mode')){mode=action==='loginMode'?'login':'register';pushView({auth:mode});render();return;}
   if(action==='copyCode'){copyInvite(id);return;}
